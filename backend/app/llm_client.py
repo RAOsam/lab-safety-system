@@ -38,7 +38,6 @@ class ApiClient:
             "Content-Type": "application/json",
         }
         
-        # 根据提供商设置不同的授权方式
         if self.api_key:
             headers["Authorization"] = f"Bearer {self.api_key}"
         model_name = self._get_model_name()
@@ -54,9 +53,6 @@ class ApiClient:
         }
 
         try:
-            print(f"正在调用API: {self.api_base_url}/chat/completions")
-            print(f"请求数据: {json.dumps(data, ensure_ascii=False)[:200]}...")
-            
             response = requests.post(
                 f"{self.api_base_url}/chat/completions",
                 headers=headers,
@@ -64,21 +60,12 @@ class ApiClient:
                 timeout=120
             )
             
-            print(f"响应状态码: {response.status_code}")
-            print(f"响应内容: {response.text[:500]}...")
-            
             response.raise_for_status()
             result = response.json()
             return result.get("choices", [{}])[0].get("message", {}).get("content", "").strip()
             
         except requests.exceptions.HTTPError as e:
-            print(f"HTTP错误: {e}")
-            print(f"响应内容: {response.text if 'response' in dir() else 'N/A'}")
             return f"API调用失败: HTTP {response.status_code} - {response.text[:200]}"
         except Exception as e:
-            print(f"API调用失败: {type(e).__name__}: {e}")
             traceback.print_exc()
             return "抱歉，当前服务暂时不可用，请稍后重试。"
-
-# 全局实例
-llm = ApiClient()

@@ -10,10 +10,8 @@
             <p class="login-desc">请使用您的账户信息登录系统</p>
           </div>
           
-          <el-form 
-            ref="loginFormRef" 
-            :model="loginForm" 
-            :rules="rules"
+          <el-form
+            :model="loginForm"
             class="login-form"
             @keyup.enter="handleLogin"
           >
@@ -75,51 +73,35 @@ import axios from 'axios'
 import { ElMessage } from 'element-plus'
 
 const router = useRouter()
-const loginFormRef = ref(null)
 const loginForm = ref({
   username: '',
   password: ''
 })
 const loading = ref(false)
 
-// 表单验证规则
-const rules = {
-  username: [
-    { required: true, message: '请输入用户名', trigger: 'blur' },
-    { min: 3, max: 20, message: '用户名长度应在3-20个字符之间', trigger: 'blur' }
-  ],
-  password: [
-    { required: true, message: '请输入密码', trigger: 'blur' },
-    { min: 6, max: 20, message: '密码长度应在6-20个字符之间', trigger: 'blur' }
-  ]
-}
-
 const handleLogin = async () => {
-  if (!loginFormRef.value) return
+  const u = loginForm.value.username.trim()
+  const p = loginForm.value.password.trim()
   
+  if (!u) { ElMessage.warning('请输入用户名'); return }
+  if (!p) { ElMessage.warning('请输入密码'); return }
+  if (p.length < 6) { ElMessage.warning('密码至少6位'); return }
+  
+  loading.value = true
   try {
-    await loginFormRef.value.validate()
-    loading.value = true
-    
     const res = await axios.post('/api/user/login', loginForm.value)
     
-    // 保存JWT token和用户信息
-    localStorage.setItem('access_token', res.data.access_token)
-    localStorage.setItem('user', JSON.stringify(res.data.user))
-    
-    // 设置axios默认headers
+    localStorage.setItem('lab_token', res.data.access_token)
+    localStorage.setItem('lab_user', JSON.stringify(res.data.user))
     axios.defaults.headers.common['Authorization'] = `Bearer ${res.data.access_token}`
     
-    ElMessage.success('登录成功，正在跳转...')
+    ElMessage.success('登录成功')
     router.push('/')
   } catch (err) {
-    console.error('登录错误:', err)
     if (err.response?.data?.detail) {
       ElMessage.error(err.response.data.detail)
-    } else if (err.message) {
-      ElMessage.error(err.message)
     } else {
-      ElMessage.error('登录失败，请检查网络连接')
+      ElMessage.error('登录失败，请检查用户名或密码')
     }
   } finally {
     loading.value = false
@@ -129,7 +111,8 @@ const handleLogin = async () => {
 
 <style scoped>
 .login-page {
-  min-height: 100vh;
+  height: 100%;
+  overflow-y: auto;
   background: #f5f7fa;
   display: flex;
   align-items: center;
@@ -245,7 +228,6 @@ const handleLogin = async () => {
   text-decoration: underline;
 }
 
-/* 响应式设计 */
 @media (max-width: 480px) {
   .login-card {
     padding: 24px;

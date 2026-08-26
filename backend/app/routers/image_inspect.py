@@ -51,6 +51,9 @@ CLASS_NAME_MAP = {
     'toaster': '烤面包机',
     'refrigerator': '冰箱',
     'sink': '水槽',
+    'gas_cylinder': '气瓶',
+    'power_strip': '插板/排插',
+    'chemical_container': '化学品容器',
     'fire extinguisher': '灭火器',
     'trash can': '垃圾桶',
     'book': '书籍/文件',
@@ -78,7 +81,7 @@ CLASS_NAME_MAP = {
     'donut': '甜甜圈',
 }
 
-CONFIDENCE_THRESHOLD = 0.3
+CONFIDENCE_THRESHOLD = 0.2
 
 # 实验室安全相关类别（使用英文名匹配YOLO输出）
 LAB_CATEGORIES = {
@@ -89,6 +92,7 @@ LAB_CATEGORIES = {
     'fire extinguisher', 'trash can',
     'book', 'clock', 'vase', 'backpack', 'handbag', 'umbrella', 'tie', 'suitcase',
     'potted plant', 'bed', 'hair drier', 'toothbrush', 'remote',
+    'gas_cylinder', 'power_strip', 'chemical_container',
     'cake', 'sandwich', 'apple', 'orange', 'banana', 'carrot', 'broccoli',
     'hot dog', 'pizza', 'donut',
 }
@@ -98,41 +102,42 @@ def analyze_hazards_with_llm(detections):
     detected_objects = [d['class'] for d in detections]
     objects_str = "、".join(detected_objects) if detected_objects else "未检测到特定物体"
     
-    prompt = f"""你是一个实验室安全专家。在实验室场景的照片中检测到了以下物体：{objects_str}
+    prompt = f"""你是一位专业的实验室安全巡检专家。这是一张实验室场景照片。
 
-请根据这些物体分析可能存在的实验室安全隐患，**重点分析以下方面**：
+检测到的物体：{objects_str}
 
-### 一、用电安全与插座/插板管理（重中之重）
-- 检测到"显示器"、"笔记本电脑"、"微波炉"、"烤箱"、"烤面包机"、"吹风机"、"冰箱"等电器时：
-  - **推断插座/插板可能存在的问题**：多个大功率电器共用一个插板可能导致**过载发热**；电线杂乱拖地可能绊倒或磨损漏电；电器靠近水槽存在触电风险
-  - 检查电器是否**长时间通电无人看管**
-  - 检查电线是否被桌椅挤压导致绝缘层破损
-- 即使没有检测到电器，也要注意：实验室中常见的**插座/插板安全隐患**包括：
-  - 插座被实验台或家具遮挡，难以紧急断电
-  - 插板放在地面上容易被液体溅到导致短路
-  - 电线穿过通道区域可能被踩踏磨损
-  - 插座附近堆放易燃物品
+请基于实验室安全规范，从以下几个方面分析照片中可能存在的安全隐患（即使没有检测到特定物体，也要根据实验室场景常识进行分析）：
 
-### 二、化学品安全
-- 检测到"瓶子/容器"、"玻璃器皿"时：检查化学品是否分类存放、有明确标签、远离热源和电源
-- 检测到"冰箱"时：检查化学品与食品是否混放
-- 检测到"水槽"时：检查废液处理是否规范
+### 一、用电安全（重中之重）
+- **电线/电缆问题**：电线是否杂乱拖地？是否被桌椅挤压导致绝缘层破损？电线是否穿过通道区域被踩踏？是否有电线老化、裸露铜线的情况？电线是否缠绕在金属架上？
+- **插板/排插问题**：插板是否放在地面有液体溅入风险？多个大功率电器是否共用一个插板导致过载？插板是否悬挂使用？插板是否有过载保护？
+- 电器是否靠近水槽水源？
+- 插座附近是否堆放易燃物品？
 
-### 三、消防安全
-- 检测到"灭火器"时：检查是否被遮挡、是否在有效期内
-- 检测到"垃圾桶"时：检查是否堆积易燃废料
+### 二、气瓶安全
+- 气瓶是否固定（使用链条或支架）？
+- 气瓶是否远离热源和电源？
+- 气瓶是否有明确标识（气体种类、状态）？
+- 空瓶和满瓶是否分开存放？
 
-### 四、通道与布局安全
-- 检测到"椅子"、"沙发"、"长椅"、"垃圾桶"等时：检查是否阻塞安全通道
-- 检测到"床"时：实验室不应有床铺
+### 三、化学品安全
+- 化学品容器是否有明确标签？
+- 化学品是否分类存放、远离热源？
+- 是否有食品与化学品混放？
 
-### 五、个人安全与行为规范
-- 检测到"人员"时：检查是否佩戴护目镜、实验服
-- 检测到"杯子"、"碗"、"蛋糕"等食物或餐具时：实验区域禁止饮食
-- 检测到"刀具"、"剪刀"时：检查锐器是否妥善保管
+### 四、消防安全
+- 消防通道是否畅通？
+- 灭火器是否可见、未被遮挡？
+- 是否有易燃废料堆积？
 
-请直接输出安全隐患要点，每条一行，以"- "开头，最多3条。
-如果没有明显安全隐患，请只输出"未发现明显安全隐患"。
+### 五、环境与行为规范
+- 实验台面是否整洁有序？
+- 是否有饮食迹象？
+- 个人防护装备（护目镜、实验服）是否到位？
+
+请直接输出排查到的安全隐患要点，每条一行，以"- "开头，最多4条。
+必须基于照片中可见的内容判断，不要凭空编造。
+如果没有发现明显安全隐患，请只输出"未发现明显安全隐患"。
 """
 
     try:
@@ -151,6 +156,69 @@ def analyze_hazards_with_llm(detections):
     except Exception as e:
         print(f"LLM分析失败: {e}")
         return simple_hazard_inference(detections)
+
+
+def analyze_hazards_with_llm_v2(detections):
+    """合并版：一次LLM调用完成隐患分析+处置建议生成"""
+    detected_objects = [d['class'] for d in detections]
+    objects_str = "、".join(detected_objects) if detected_objects else "未检测到特定物体"
+    
+    # 先做一次RAG检索，获取相关上下文
+    try:
+        rag_context = rag.retrieve(objects_str, top_k=3)
+        context_str = "\n".join(rag_context) if rag_context else "无相关资料"
+    except Exception as e:
+        print(f"RAG检索失败: {e}")
+        context_str = "无相关资料"
+    
+    prompt = f"""你是一位专业的实验室安全巡检专家。照片中检测到：{objects_str}
+
+参考规范：{context_str}
+
+检查要点（用电安全>气瓶安全>化学品安全>消防安全>环境规范）：
+- 电线是否拖地/被挤压/裸露？插板是否过载或靠近水源？
+- 气瓶是否固定？远离热源？有标识？
+- 化学品容器有标签？分类存放？
+- 消防通道畅通？灭火器可见？
+- 台面整洁？有饮食迹象？有防护装备？
+
+请直接输出JSON：{{"hazards":[{{"hazard":"隐患描述","suggestion":"处置步骤和预防建议"}}]}}
+最多3条。无明显隐患则输出：{{"hazards":[{{"hazard":"未发现明显安全隐患","suggestion":"请继续保持"}}]}}
+"""
+
+    try:
+        llm_client = ApiClient()
+        result = llm_client.generate(prompt, max_new_tokens=512)
+        
+        # 解析JSON
+        import json as json_lib
+        # 尝试从结果中提取JSON
+        json_start = result.find('{')
+        json_end = result.rfind('}') + 1
+        if json_start >= 0 and json_end > json_start:
+            json_str = result[json_start:json_end]
+            try:
+                data = json_lib.loads(json_str)
+                hazards = [item['hazard'] for item in data.get('hazards', [])]
+                suggestions = [{"hazard": item['hazard'], "advice": item.get('suggestion', '')} for item in data.get('hazards', [])]
+                if hazards:
+                    return hazards[:3], suggestions[:3]
+            except:
+                pass
+        
+        # 降级：解析文本格式
+        hazards = []
+        for line in result.strip().split('\n'):
+            line = line.strip()
+            if line.startswith('- ') or line.startswith('• '):
+                hazards.append(line[2:])
+        if not hazards:
+            hazards = ["未发现明显安全隐患，请继续保持"]
+        return hazards[:3], []
+    except Exception as e:
+        print(f"LLM分析失败: {e}")
+        return simple_hazard_inference(detections), []
+
 
 def simple_hazard_inference(detections):
     """简单的规则推理（作为LLM的降级方案）"""
@@ -236,63 +304,42 @@ def clean_detections(detections):
 
 @router.post("/inspect")
 async def inspect_image(file: UploadFile = File(...)):
-    if not file.content_type.startswith('image/'):
-        raise HTTPException(status_code=400, detail="请上传图片文件")
-    contents = await file.read()
-    img = Image.open(io.BytesIO(contents)).convert('RGB')
-    img_cv = cv2.cvtColor(np.array(img), cv2.COLOR_RGB2BGR)
+    try:
+        if file.content_type is not None and not file.content_type.startswith('image/'):
+            raise HTTPException(status_code=400, detail="请上传图片文件")
+        contents = await file.read()
+        img = Image.open(io.BytesIO(contents)).convert('RGB')
+        img_cv = cv2.cvtColor(np.array(img), cv2.COLOR_RGB2BGR)
 
-    # YOLO检测
-    results = yolo_model(img_cv, verbose=False)
-    detections = []
-    for r in results:
-        boxes = r.boxes
-        if boxes is not None:
-            for box in boxes:
-                cls = int(box.cls[0])
-                conf = float(box.conf[0])
-                class_name = yolo_model.names[cls]
-                detections.append({"class": class_name, "confidence": conf})
+        # YOLO检测
+        results = yolo_model(img_cv, verbose=False)
+        detections = []
+        for r in results:
+            boxes = r.boxes
+            if boxes is not None:
+                for box in boxes:
+                    cls = int(box.cls[0])
+                    conf = float(box.conf[0])
+                    class_name = yolo_model.names[cls]
+                    detections.append({"class": class_name, "confidence": conf})
 
-    # 清理检测结果
-    cleaned_detections = clean_detections(detections)
-    print(f"YOLO检测到 {len(detections)} 个物体，清理后 {len(cleaned_detections)} 个")
+        # 清理检测结果
+        cleaned_detections = clean_detections(detections)
+        print(f"YOLO检测到 {len(detections)} 个物体，清理后 {len(cleaned_detections)} 个")
 
-    # 使用LLM分析安全隐患（即使没有检测到物体也会分析）
-    hazards = analyze_hazards_with_llm(cleaned_detections)
+        # 使用LLM一次性分析隐患并生成处置建议
+        hazards, suggestions = analyze_hazards_with_llm_v2(cleaned_detections)
 
-    # 为每个隐患生成处置建议
-    suggestions = []
-    for hazard in hazards[:3]:
-        if "未发现" in hazard:
-            continue
-        docs = rag.retrieve(hazard, top_k=3)
-        context = "\n".join(docs) if docs else "无相关资料"
-        prompt = f"""实验室安全专家，针对以下隐患提供详细的处置建议和预防措施。
-
-隐患：{hazard}
-参考资料：{context}
-
-请按照以下格式输出完整内容：
-处置步骤：
-1. ...
-2. ...
-3. ...
-
-预防建议：
-- ...
-- ...
-- ...
-
-确保内容完整，步骤清晰。
-"""
-        llm_client = ApiClient()
-        advice = llm_client.generate(prompt, max_new_tokens=512)
-        suggestions.append({"hazard": hazard, "advice": advice})
-
-    return {
-        "has_hazard": len([h for h in hazards if "未发现" not in h]) > 0,
-        "detections": cleaned_detections,
-        "hazards": hazards,
-        "suggestions": suggestions
-    }
+        return {
+            "has_hazard": len([h for h in hazards if "未发现" not in h]) > 0,
+            "detections": cleaned_detections,
+            "hazards": hazards,
+            "suggestions": suggestions
+        }
+    except HTTPException:
+        raise
+    except Exception as e:
+        import traceback
+        print(f"inspect_image 错误: {e}")
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=str(e) or "处理图片时发生未知错误")

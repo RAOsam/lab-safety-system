@@ -1,0 +1,4 @@
+train: E:/lab-safety-system/dataset/images/train
+val: E:/lab-safety-system/dataset/images/val
+nc: 4
+names: ['gas_cylinder', 'power_strip', 'fire_extinguisher', 'chemical_container']

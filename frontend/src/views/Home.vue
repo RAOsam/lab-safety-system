@@ -1,7 +1,6 @@
 <template>
   <div class="home-container">
-    <div class="home-content">
-      <!-- 问答区域 -->
+        <!-- 问答区域 -->
       <div class="qa-section">
         <div class="qa-header">
           <h1 class="qa-title">实验室安全问答</h1>
@@ -17,7 +16,48 @@
               class="message-item"
               :class="message.role === 'user' ? 'user-message' : 'ai-message'"
             >
-              <div class="message-content" style="white-space: pre-wrap;">{{ message.content }}</div>
+              <!-- 用户消息 -->
+              <div v-if="message.role === 'user'" class="message-content user-content">
+                {{ message.content }}
+              </div>
+              <!-- AI 消息 - 格式化渲染 -->
+              <div v-else class="message-content ai-content">
+                <template v-if="Array.isArray(message.parsed)">
+                  <div v-for="(section, i) in message.parsed" :key="i" class="answer-section">
+                    <!-- 隐患类型 -->
+                    <div v-if="section.type === 'hazard'" class="section-item">
+                      <span class="section-label">隐患类型</span>
+                      <span class="section-value">{{ section.content }}</span>
+                    </div>
+                    <!-- 风险等级 -->
+                    <div v-else-if="section.type === 'risk'" class="section-item">
+                      <span class="section-label">风险等级</span>
+                      <span class="risk-badge" :style="{ background: getRiskColor(section.content) }">
+                        {{ section.content }}
+                      </span>
+                    </div>
+                    <!-- 处置步骤 -->
+                    <div v-else-if="section.type === 'steps'" class="section-item">
+                      <span class="section-label">处置步骤</span>
+                      <div class="steps-content">
+                        <div v-for="(step, j) in section.content.split(/(?=\d+\.\s)/g).filter(s => s.trim())" :key="j" class="step-item">
+                          {{ step.trim() }}
+                        </div>
+                      </div>
+                    </div>
+                    <!-- 预防建议 -->
+                    <div v-else-if="section.type === 'prevention'" class="section-item">
+                      <span class="section-label">预防建议</span>
+                      <div class="prevention-content">{{ section.content }}</div>
+                    </div>
+                    <!-- 普通文本 -->
+                    <div v-else class="text-content">{{ section.content }}</div>
+                  </div>
+                </template>
+                <template v-else>
+                  <div style="white-space: pre-wrap;">{{ message.content }}</div>
+                </template>
+              </div>
             </div>
             
             <!-- 加载状态 -->
@@ -29,23 +69,24 @@
           </div>
         </div>
 
-        <!-- 快捷问题按钮 -->
-        <div class="quick-questions" v-if="messages.length === 0">
-          <div class="question-title">常见问题</div>
-          <div class="question-buttons">
-            <button 
-              v-for="question in quickQuestions" 
-              :key="question"
-              @click="sendQuickQuestion(question)"
-              class="question-btn"
-            >
-              {{ question }}
-            </button>
-          </div>
-        </div>
-
         <!-- 输入区域 -->
         <div class="input-section">
+          <!-- 快捷问题按钮 -->
+          <div class="quick-questions">
+            <div class="question-buttons">
+              <button 
+                v-for="question in quickQuestions" 
+                :key="question"
+                @click="sendQuickQuestion(question)"
+                class="question-btn"
+              >
+                {{ question }}
+              </button>
+            </div>
+          </div>
+          
+          <!-- 输入框 -->
+          <div class="input-wrapper">
           <el-input
             v-model="userMessage"
             placeholder="请输入您的问题..."
@@ -63,17 +104,62 @@
                 发送
               </el-button>
             </template>
-          </el-input>
+            </el-input>
+          </div>
         </div>
       </div>
-    </div>
   </div>
 </template>
 
 <script setup>
-import { ref, nextTick, onMounted } from 'vue'
+import { ref, nextTick, onMounted, computed } from 'vue'
 import axios from 'axios'
 import { ElMessage } from 'element-plus'
+
+// 格式化 AI 回答
+const formatAnswer = (text) => {
+  if (!text) return ''
+  
+  // 解析各字段
+  const sections = []
+  const lines = text.split('\n')
+  let currentSection = null
+  
+  for (const line of lines) {
+    const trimmed = line.trim()
+    if (!trimmed) continue
+    
+    if (trimmed.startsWith('隐患类型：')) {
+      if (currentSection) sections.push(currentSection)
+      currentSection = { type: 'hazard', title: '隐患类型', content: trimmed.replace('隐患类型：', '').trim() }
+    } else if (trimmed.startsWith('风险等级：')) {
+      if (currentSection) sections.push(currentSection)
+      const level = trimmed.replace('风险等级：', '').trim()
+      currentSection = { type: 'risk', title: '风险等级', content: level }
+    } else if (trimmed.startsWith('处置步骤：')) {
+      if (currentSection) sections.push(currentSection)
+      currentSection = { type: 'steps', title: '处置步骤', content: trimmed.replace('处置步骤：', '').trim() }
+    } else if (trimmed.startsWith('预防建议：')) {
+      if (currentSection) sections.push(currentSection)
+      currentSection = { type: 'prevention', title: '预防建议', content: trimmed.replace('预防建议：', '').trim() }
+    } else if (currentSection) {
+      currentSection.content += '\n' + trimmed
+    } else {
+      sections.push({ type: 'text', content: trimmed })
+    }
+  }
+  if (currentSection) sections.push(currentSection)
+  
+  return sections
+}
+
+// 获取风险等级颜色
+const getRiskColor = (level) => {
+  if (level.includes('高')) return '#ef4444'
+  if (level.includes('中')) return '#f59e0b'
+  if (level.includes('低')) return '#10b981'
+  return '#6b7280'
+}
 
 const userMessage = ref('')
 const messages = ref([])
@@ -83,7 +169,7 @@ const chatContainer = ref(null)
 // 获取当前登录用户ID
 const getUserId = () => {
   try {
-    const userStr = localStorage.getItem('user')
+    const userStr = localStorage.getItem('lab_user')
     if (userStr) {
       const user = JSON.parse(userStr)
       return user.id || 1
@@ -98,8 +184,10 @@ const getUserId = () => {
 const quickQuestions = ref([
   '实验室有哪些基本安全规范？',
   '发生化学品泄漏应该如何处理？',
-  '实验室紧急联系电话是什么？',
-  '如何正确处理实验废弃物？'
+  '如何正确使用灭火器？',
+  '气瓶存放有哪些安全要求？',
+  '实验室用电安全注意事项？',
+  '化学品泄漏应急处理流程？'
 ])
 
 const sendMessage = async () => {
@@ -121,16 +209,17 @@ const sendMessage = async () => {
       question: message 
     })
     
+    const parsed = formatAnswer(res.data.answer)
     messages.value.push({
       role: 'assistant',
-      content: res.data.answer
+      content: res.data.answer,
+      parsed: parsed
     })
     
     scrollToBottom()
   } catch (error) {
     console.error('提问失败:', error)
     ElMessage.error('提问失败，请重试')
-    messages.value.pop() // 移除用户消息
   } finally {
     loading.value = false
   }
@@ -161,29 +250,30 @@ onMounted(() => {
 
 <style scoped>
 .home-container {
-  min-height: calc(100vh - 140px);
+  height: 100%;
+  overflow: hidden;
+  padding: 20px 24px;
   background: #f5f7fa;
-  padding: 20px;
-}
-
-.home-content {
-  max-width: 1000px;
-  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
 }
 
 .qa-section {
+  flex: 1;
+  min-height: 0;
   background: #fff;
   border-radius: 8px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
   border: 1px solid #e9ecef;
   display: flex;
   flex-direction: column;
-  height: calc(100vh - 180px);
+  overflow: hidden;
 }
 
 .qa-header {
   padding: 20px 24px;
   border-bottom: 1px solid #e9ecef;
+  flex-shrink: 0;
 }
 
 .qa-title {
@@ -201,6 +291,7 @@ onMounted(() => {
 
 .chat-container {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
   padding: 24px;
 }
@@ -251,8 +342,48 @@ onMounted(() => {
 }
 
 .quick-questions {
-  padding: 16px 24px;
-  border-top: 1px solid #e9ecef;
+  padding: 0 0 10px 0;
+  flex-shrink: 0;
+}
+
+.quick-questions .question-buttons {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  scrollbar-width: thin;
+}
+
+.quick-questions .question-buttons::-webkit-scrollbar {
+  height: 4px;
+}
+
+.quick-questions .question-buttons::-webkit-scrollbar-thumb {
+  background: #d1d5db;
+  border-radius: 2px;
+}
+
+.quick-questions .question-btn {
+  padding: 6px 14px;
+  background: #f0f7ff;
+  border: 1px solid #bfdbfe;
+  border-radius: 16px;
+  color: #2563eb;
+  font-size: 13px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.quick-questions .question-btn:hover {
+  background: #dbeafe;
+  border-color: #93c5fd;
+  transform: translateY(-1px);
+}
+
+.input-wrapper {
+  flex-shrink: 0;
 }
 
 .question-title {
@@ -288,20 +419,22 @@ onMounted(() => {
 .input-section {
   padding: 16px 24px;
   border-top: 1px solid #e9ecef;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
 }
 
 .message-input {
   width: 100%;
 }
 
-/* 响应式设计 */
 @media (max-width: 768px) {
   .home-container {
-    padding: 10px;
+    padding: 0;
   }
   
   .qa-section {
-    height: calc(100vh - 120px);
+    height: calc(100vh - 116px);
   }
   
   .qa-header,
@@ -325,5 +458,88 @@ onMounted(() => {
     font-size: 13px;
     padding: 6px 12px;
   }
+}
+
+.user-content {
+  background: #2c3e50;
+  color: #fff;
+  border-radius: 8px 8px 0 8px;
+}
+
+.ai-content {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px 8px 8px 0;
+  padding: 16px;
+}
+
+.answer-section {
+  margin-bottom: 12px;
+}
+
+.answer-section:last-child {
+  margin-bottom: 0;
+}
+
+.section-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.section-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: #6b7280;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.section-value {
+  font-size: 14px;
+  color: #1f2937;
+  font-weight: 500;
+}
+
+.risk-badge {
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: 4px;
+  color: white;
+  font-size: 14px;
+  font-weight: 600;
+  width: fit-content;
+}
+
+.steps-content {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.step-item {
+  padding: 8px 12px;
+  background: #f0f9ff;
+  border-left: 3px solid #3b82f6;
+  border-radius: 0 4px 4px 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #374151;
+}
+
+.prevention-content {
+  padding: 10px 14px;
+  background: #f0fdf4;
+  border-left: 3px solid #10b981;
+  border-radius: 0 4px 4px 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: #374151;
+}
+
+.text-content {
+  font-size: 14px;
+  line-height: 1.6;
+  color: #374151;
 }
 </style>

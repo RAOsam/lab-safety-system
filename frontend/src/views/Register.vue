@@ -10,10 +10,8 @@
             <p class="register-desc">创建账户以使用系统功能</p>
           </div>
           
-          <el-form 
-            ref="registerFormRef" 
-            :model="registerForm" 
-            :rules="rules"
+          <el-form
+            :model="registerForm"
             class="register-form"
           >
             <div class="form-group">
@@ -87,7 +85,6 @@ import axios from 'axios'
 import { ElMessage } from 'element-plus'
 
 const router = useRouter()
-const registerFormRef = ref(null)
 const registerForm = ref({
   username: '',
   password: '',
@@ -95,41 +92,22 @@ const registerForm = ref({
 })
 const loading = ref(false)
 
-// 自定义验证规则
-const validateConfirmPassword = (rule, value, callback) => {
-  if (value !== registerForm.value.password) {
-    callback(new Error('两次输入的密码不一致'))
-  } else {
-    callback()
-  }
-}
-
-// 表单验证规则
-const rules = {
-  username: [
-    { required: true, message: '请输入用户名', trigger: 'blur' },
-    { min: 3, max: 20, message: '用户名长度应在3-20个字符之间', trigger: 'blur' }
-  ],
-  password: [
-    { required: true, message: '请输入密码', trigger: 'blur' },
-    { min: 6, max: 20, message: '密码长度应在6-20个字符之间', trigger: 'blur' }
-  ],
-  confirmPassword: [
-    { required: true, message: '请再次输入密码', trigger: 'blur' },
-    { validator: validateConfirmPassword, trigger: 'blur' }
-  ]
-}
 
 const handleRegister = async () => {
-  if (!registerFormRef.value) return
+  const u = registerForm.value.username.trim()
+  const p = registerForm.value.password
+  const cp = registerForm.value.confirmPassword
   
+  if (!u) { ElMessage.warning('请输入用户名'); return }
+  if (!p) { ElMessage.warning('请输入密码'); return }
+  if (p.length < 6) { ElMessage.warning('密码至少6位'); return }
+  if (p !== cp) { ElMessage.warning('两次密码不一致'); return }
+  
+  loading.value = true
   try {
-    await registerFormRef.value.validate()
-    loading.value = true
-    
     await axios.post('/api/user/register', {
-      username: registerForm.value.username,
-      password: registerForm.value.password
+      username: u,
+      password: p
     })
     
     ElMessage.success('注册成功，正在跳转到登录页面...')
@@ -137,13 +115,10 @@ const handleRegister = async () => {
       router.push('/login')
     }, 1500)
   } catch (err) {
-    console.error('注册错误:', err)
     if (err.response?.data?.detail) {
       ElMessage.error(err.response.data.detail)
-    } else if (err.message) {
-      ElMessage.error(err.message)
     } else {
-      ElMessage.error('注册失败，请检查网络连接')
+      ElMessage.error('注册失败，请检查输入信息')
     }
   } finally {
     loading.value = false
@@ -153,7 +128,8 @@ const handleRegister = async () => {
 
 <style scoped>
 .register-page {
-  min-height: 100vh;
+  height: 100%;
+  overflow-y: auto;
   background: #f5f7fa;
   display: flex;
   align-items: center;
@@ -178,7 +154,7 @@ const handleRegister = async () => {
   border: 1px solid #e9ecef;
 }
 
-.register-header {
+.login-header {
   text-align: center;
   margin-bottom: 32px;
 }
@@ -269,7 +245,6 @@ const handleRegister = async () => {
   text-decoration: underline;
 }
 
-/* 响应式设计 */
 @media (max-width: 480px) {
   .register-card {
     padding: 24px;

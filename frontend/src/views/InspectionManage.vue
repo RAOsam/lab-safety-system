@@ -12,9 +12,9 @@
           <div class="form-card">
             <h2 class="form-title">添加检查记录</h2>
             <el-form 
-              ref="inspectionFormRef" 
+               
               :model="inspectionForm" 
-              :rules="rules"
+              
               label-width="100px"
               class="inspection-form"
             >
@@ -152,7 +152,6 @@ import { ref, onMounted, computed } from 'vue'
 import axios from 'axios'
 import { ElMessage, ElMessageBox } from 'element-plus'
 
-const inspectionFormRef = ref(null)
 const inspectionForm = ref({
   description: '',
   location: '',
@@ -165,26 +164,7 @@ const submitting = ref(false)
 const loadingList = ref(false)
 const inspections = ref([])
 
-const rules = {
-  description: [
-    { required: true, message: '请描述发现的隐患', trigger: 'blur' }
-  ],
-  location: [
-    { required: true, message: '请输入发现地点', trigger: 'blur' }
-  ],
-  level: [
-    { required: true, message: '请选择隐患等级', trigger: 'change' }
-  ],
-  discovery_time: [
-    { required: true, message: '请选择发现时间', trigger: 'change' }
-  ],
-  responsible_person: [
-    { required: true, message: '请输入负责人姓名', trigger: 'blur' }
-  ],
-  deadline: [
-    { required: true, message: '请选择整改截止日期', trigger: 'change' }
-  ]
-}
+
 
 const pendingCount = computed(() => 
   inspections.value.filter(item => item.status === 'pending').length
@@ -195,11 +175,9 @@ const completedCount = computed(() =>
 )
 
 const submitInspection = async () => {
-  if (!inspectionFormRef.value) return
-
+  
   try {
-    await inspectionFormRef.value.validate()
-    submitting.value = true
+        submitting.value = true
 
     const res = await axios.post('/api/inspections', inspectionForm.value)
     
@@ -245,7 +223,8 @@ const handleComplete = async (item) => {
     })
 
     await axios.put(`/api/inspections/${item.id}`, {
-      status: 'completed'
+      status: 'completed',
+      completed_at: new Date().toISOString()
     })
 
     const index = inspections.value.findIndex(i => i.id === item.id)
@@ -316,18 +295,23 @@ onMounted(() => {
 
 <style scoped>
 .inspection-manage-container {
-  min-height: calc(100vh - 140px);
+  
+  overflow-y: auto;
+  padding: 20px 24px;
   background: #f5f7fa;
-  padding: 20px;
 }
 
 .inspection-manage-content {
   max-width: 1400px;
   margin: 0 auto;
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
 }
 
 .manage-header {
   margin-bottom: 24px;
+  flex-shrink: 0;
 }
 
 .manage-title {
@@ -344,14 +328,17 @@ onMounted(() => {
 }
 
 .main-layout {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
+  display: flex;
   gap: 24px;
+  flex: 1;
+  min-height: 500px;
 }
 
 .form-section {
+  flex: 1;
   display: flex;
   flex-direction: column;
+  min-width: 0;
 }
 
 .form-card {
@@ -360,6 +347,10 @@ onMounted(() => {
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
   border: 1px solid #e9ecef;
   padding: 24px;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
 }
 
 .form-title {
@@ -369,17 +360,23 @@ onMounted(() => {
   margin: 0 0 20px 0;
   padding-bottom: 12px;
   border-bottom: 1px solid #e9ecef;
+  flex-shrink: 0;
 }
 
 .inspection-form {
   display: flex;
   flex-direction: column;
   gap: 16px;
+  flex: 1;
+  overflow-y: auto;
+  min-height: 0;
 }
 
 .list-section {
+  flex: 1;
   display: flex;
   flex-direction: column;
+  min-width: 0;
 }
 
 .list-card {
@@ -388,15 +385,17 @@ onMounted(() => {
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
   border: 1px solid #e9ecef;
   padding: 24px;
-  max-height: calc(100vh - 200px);
+  flex: 1;
   display: flex;
   flex-direction: column;
+  min-height: 0;
 }
 
 .list-header {
   margin-bottom: 20px;
   padding-bottom: 12px;
   border-bottom: 1px solid #e9ecef;
+  flex-shrink: 0;
 }
 
 .list-title {
@@ -422,6 +421,7 @@ onMounted(() => {
 .inspections-list {
   flex: 1;
   overflow-y: auto;
+  min-height: 0;
 }
 
 .loading-state,
@@ -505,10 +505,9 @@ onMounted(() => {
   justify-content: flex-end;
 }
 
-/* 响应式设计 */
 @media (max-width: 1024px) {
   .main-layout {
-    grid-template-columns: 1fr;
+    flex-direction: column;
   }
   
   .list-card {
@@ -542,3 +541,7 @@ onMounted(() => {
   }
 }
 </style>
+
+
+
+

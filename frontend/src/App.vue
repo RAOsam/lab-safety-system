@@ -1,419 +1,263 @@
 <template>
-  <div id="app">
-    <!-- 左侧栏 -->
-    <aside class="sidebar">
-      <!-- Logo -->
-      <div class="sidebar-header">
-        <router-link to="/" class="sidebar-logo">
-          <div class="logo-icon">
-            <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-              <path d="M12 2L2 7V12C2 16.5 4.23 20.68 7.62 23L12 24L16.38 23C19.77 20.68 22 16.5 22 12V7L12 2Z" fill="currentColor"/>
-            </svg>
+  <div class="flex h-screen overflow-hidden">
+    <aside class="w-64 bg-white shadow-lg flex flex-col flex-shrink-0">
+      <div class="p-6 border-b border-slate-100">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 bg-[#2c3e50] rounded-lg flex items-center justify-center text-white">
+            <i class="fas fa-flask text-lg"></i>
           </div>
-          <span class="logo-text">实验室安全系统</span>
-        </router-link>
+          <div>
+            <h1 class="font-bold text-slate-800 text-lg">实验室安全</h1>
+            <p class="text-xs text-slate-500">智能问答系统</p>
+          </div>
+        </div>
       </div>
-
-      <!-- 导航菜单 -->
-      <nav class="sidebar-nav">
-        <div class="nav-section-title">核心功能</div>
-        
-        <router-link to="/" class="nav-item" :class="{ active: $route.path === '/' }">
-          <el-icon :size="18"><ChatLineSquare /></el-icon>
-          <span class="nav-label">安全问答</span>
+      <nav class="flex-1 py-4 overflow-y-auto">
+        <div class="px-4 mb-2 text-xs font-semibold text-slate-400 uppercase">核心功能</div>
+        <router-link to="/" class="sidebar-item flex items-center gap-3 px-6 py-3 text-sm font-medium text-slate-600" :class="{ active: $route.path === '/' }">
+          <i class="fas fa-comments w-5"></i><span>安全问答</span>
         </router-link>
-        
-        <router-link to="/image" class="nav-item" :class="{ active: $route.path === '/image' }">
-          <el-icon :size="18"><Camera /></el-icon>
-          <span class="nav-label">图像识别</span>
+        <router-link to="/image" class="sidebar-item flex items-center gap-3 px-6 py-3 text-sm font-medium text-slate-600" :class="{ active: $route.path === '/image' }">
+          <i class="fas fa-camera w-5"></i><span>图像识别</span>
         </router-link>
-        
-        <router-link to="/inspection" class="nav-item" :class="{ active: $route.path === '/inspection' }">
-          <el-icon :size="18"><DocumentChecked /></el-icon>
-          <span class="nav-label">检查管理</span>
+        <router-link to="/inspection" class="sidebar-item flex items-center gap-3 px-6 py-3 text-sm font-medium text-slate-600" :class="{ active: $route.path === '/inspection' }">
+          <i class="fas fa-clipboard-check w-5"></i><span>检查管理</span>
         </router-link>
-
-        <div class="nav-section-title" v-if="currentUser">系统管理</div>
-        
-        <router-link to="/users" class="nav-item" v-if="currentUser" :class="{ active: $route.path === '/users' }">
-          <el-icon :size="18"><UserFilled /></el-icon>
-          <span class="nav-label">用户管理</span>
+        <div class="px-4 mt-6 mb-2 text-xs font-semibold text-slate-400 uppercase" v-if="isAdmin">系统管理</div>
+        <router-link to="/users" v-if="isAdmin" class="sidebar-item flex items-center gap-3 px-6 py-3 text-sm font-medium text-slate-600" :class="{ active: $route.path === '/users' }">
+          <i class="fas fa-users w-5"></i><span>用户管理</span>
         </router-link>
       </nav>
-
-      <!-- 底部用户区域 -->
-      <div class="sidebar-footer">
-        <div v-if="currentUser" class="user-card">
-          <div class="user-avatar">{{ currentUser.username.charAt(0).toUpperCase() }}</div>
-          <div class="user-meta">
-            <span class="user-name">{{ currentUser.username }}</span>
-            <span class="user-role">{{ currentUser.role === 'admin' ? '管理员' : '用户' }}</span>
+      <div class="p-4 border-t border-slate-100">
+        <div class="flex items-center gap-3 px-2" v-if="currentUser">
+          <div class="w-8 h-8 rounded-full bg-[#2c3e50] flex items-center justify-center text-white text-sm">{{ currentUser.username.charAt(0).toUpperCase() }}</div>
+          <div class="flex-1 min-w-0">
+            <p class="text-sm font-medium text-slate-700 truncate">{{ currentUser.username }}</p>
+            <p class="text-xs text-slate-500">{{ currentUser.role === 'admin' ? '管理员' : '用户' }}</p>
           </div>
-          <button @click="handleLogout" class="logout-btn" title="退出登录">
-            <el-icon :size="16"><SwitchButton /></el-icon>
-          </button>
+          <button @click="handleLogout" class="text-xs text-red-500 hover:underline">退出</button>
         </div>
-        <router-link to="/login" class="login-card" v-else>
-          <el-icon :size="18"><User /></el-icon>
-          <span>登录</span>
+        <router-link to="/login" class="flex items-center gap-3 px-2 hover:bg-gray-50 rounded-lg transition" v-else>
+          <div class="w-8 h-8 rounded-full bg-slate-200 flex items-center justify-center text-slate-600"><i class="fas fa-user text-sm"></i></div>
+          <div class="flex-1 min-w-0">
+            <p class="text-sm font-medium text-slate-700 truncate">未登录</p>
+            <p class="text-xs text-slate-500">点击登录</p>
+          </div>
+          <i class="fas fa-chevron-right text-xs text-slate-400"></i>
         </router-link>
       </div>
     </aside>
-
-    <!-- 右侧主区域 -->
-    <div class="main-area">
-      <!-- 顶部栏 -->
-      <header class="top-bar">
-        <div class="page-title">
-          <span v-if="$route.path === '/'">安全问答</span>
-          <span v-else-if="$route.path === '/image'">图像识别</span>
-          <span v-else-if="$route.path === '/inspection'">检查管理</span>
-          <span v-else-if="$route.path === '/users'">用户管理</span>
-          <span v-else-if="$route.path === '/login'">登录</span>
-          <span v-else-if="$route.path === '/register'">注册</span>
-          <span v-else>实验室安全系统</span>
-        </div>
-        <div class="top-bar-right">
-          <span class="top-bar-desc">安全第一，预防为主</span>
+    <main class="flex-1 flex flex-col overflow-hidden">
+      <header class="bg-white shadow-sm px-8 py-4 flex-shrink-0">
+        <div class="flex justify-between items-center">
+          <div>
+            <h2 class="text-2xl font-bold text-slate-800">{{ pageTitle }}</h2>
+            <p class="text-sm text-slate-500 mt-1">{{ pageDesc }}</p>
+          </div>
+          <div 
+            class="time-display"
+            @click="toggleTimeDisplay"
+            :class="{ 'show-date': showDate }"
+          >
+            <div class="time-icon">
+              <i :class="showDate ? 'fas fa-calendar-alt' : 'fas fa-clock'"></i>
+            </div>
+            <div class="time-content">
+              <span class="time-value" v-if="!showDate">{{ currentTime }}</span>
+              <span class="date-value" v-else>{{ currentDate }}</span>
+            </div>
+            <div class="time-toggle">
+              <i class="fas fa-exchange-alt text-xs"></i>
+            </div>
+          </div>
         </div>
       </header>
-
-      <!-- 内容区域 -->
-      <main class="main-content">
+      <div class="flex-1 overflow-y-auto p-8">
         <router-view />
-      </main>
-    </div>
+      </div>
+    </main>
   </div>
 </template>
 
 <script setup>
-import { ref, onMounted, provide } from 'vue'
-import { useRouter } from 'vue-router'
+import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
+import { useRouter, useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import axios from 'axios'
 
 const router = useRouter()
+const route = useRoute()
 const currentUser = ref(null)
 
+// 时间显示相关
+const currentTime = ref('')
+const currentDate = ref('')
+const showDate = ref(false) // 切换显示日期还是时间
+let timeInterval = null
+
+// 更新时间
+const updateTime = () => {
+  const now = new Date()
+  const hours = String(now.getHours()).padStart(2, '0')
+  const minutes = String(now.getMinutes()).padStart(2, '0')
+  const seconds = String(now.getSeconds()).padStart(2, '0')
+  currentTime.value = `${hours}:${minutes}:${seconds}`
+  
+  const year = now.getFullYear()
+  const month = String(now.getMonth() + 1).padStart(2, '0')
+  const day = String(now.getDate()).padStart(2, '0')
+  const weekdays = ['日', '一', '二', '三', '四', '五', '六']
+  const weekday = weekdays[now.getDay()]
+  currentDate.value = `${year}/${month}/${day} 周${weekday}`
+}
+
+// 切换显示
+const toggleTimeDisplay = () => {
+  showDate.value = !showDate.value
+}
+
+const pageTitles = {
+  '/': ['安全问答', '实验室安全知识智能问答'],
+  '/image': ['图像识别', '上传照片自动识别隐患'],
+  '/inspection': ['检查管理', '记录和管理安全隐患'],
+  '/users': ['用户管理', '管理系统用户'],
+  '/login': ['登录', '登录系统'],
+  '/register': ['注册', '创建新账户']
+}
+const pageTitle = computed(() => (pageTitles[route.path] || ['实验室安全系统', ''])[0])
+const pageDesc = computed(() => (pageTitles[route.path] || ['', '安全第一，预防为主'])[1])
+const isAdmin = computed(() => currentUser.value?.role === 'admin')
+
 const loadUser = () => {
-  const userStr = localStorage.getItem('user')
-  if (userStr) {
-    try {
-      currentUser.value = JSON.parse(userStr)
-      const token = localStorage.getItem('access_token')
-      if (token) {
-        axios.defaults.headers.common['Authorization'] = 'Bearer ' + token
-      }
-    } catch (e) {
-      localStorage.removeItem('user')
-      localStorage.removeItem('access_token')
-      currentUser.value = null
-    }
-  } else {
-    currentUser.value = null
+  const u = localStorage.getItem('lab_user')
+  const t = localStorage.getItem('lab_token')
+  if (u && t) {
+    try { currentUser.value = JSON.parse(u) } catch (e) { clearAuth() }
   }
 }
-
-provide('loadUser', loadUser)
-
-const handleLogout = () => {
-  localStorage.removeItem('user')
-  localStorage.removeItem('access_token')
-  delete axios.defaults.headers.common['Authorization']
+const clearAuth = () => {
+  localStorage.removeItem('lab_user')
+  localStorage.removeItem('lab_token')
   currentUser.value = null
+}
+const handleLogout = () => {
+  clearAuth()
+  router.push('/')
   ElMessage.success('已退出登录')
-  router.push('/login')
 }
 
-onMounted(loadUser)
+onMounted(() => {
+  loadUser()
+  updateTime()
+  timeInterval = setInterval(updateTime, 1000)
+})
+
+// 路由变化时重新加载用户状态（登录/登出后更新侧边栏）
+watch(() => route.path, () => {
+  loadUser()
+})
 </script>
 
-<style>
-* {
-  margin: 0;
-  padding: 0;
-  box-sizing: border-box;
-}
-
-body {
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', 'Helvetica Neue', Arial, sans-serif;
-  background: #f0f2f5;
-  min-height: 100vh;
+<style scoped>
+.sidebar-item:hover,
+.sidebar-item.active {
+  background: rgba(44, 62, 80, 0.1);
   color: #2c3e50;
+  border-right: 3px solid #2c3e50;
 }
 
-#app {
-  display: flex;
-  height: 100vh;
-  overflow: hidden;
-}
-
-/* ===== 左侧栏 ===== */
-.sidebar {
-  width: 240px;
-  min-width: 240px;
-  background: #1a1a2e;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-
-.sidebar-header {
-  padding: 20px 16px 12px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
-}
-
-.sidebar-logo {
+/* 时间显示样式 */
+.time-display {
   display: flex;
   align-items: center;
   gap: 10px;
-  text-decoration: none;
-}
-
-.logo-icon {
-  width: 32px;
-  height: 32px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: #4c6ef5;
-  border-radius: 8px;
-  color: #fff;
-  padding: 6px;
-}
-
-.logo-text {
-  font-size: 16px;
-  font-weight: 700;
-  color: #fff;
-  letter-spacing: 0.5px;
-}
-
-/* 导航菜单 */
-.sidebar-nav {
-  flex: 1;
-  padding: 12px 12px;
-  overflow-y: auto;
-}
-
-.nav-section-title {
-  font-size: 11px;
-  font-weight: 600;
-  color: rgba(255, 255, 255, 0.35);
-  text-transform: uppercase;
-  letter-spacing: 1px;
-  padding: 16px 12px 8px;
-}
-
-.nav-item {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 12px;
-  margin: 2px 0;
-  border-radius: 8px;
-  color: rgba(255, 255, 255, 0.65);
-  text-decoration: none;
-  font-size: 14px;
-  font-weight: 500;
-  transition: all 0.15s ease;
-  position: relative;
-}
-
-.nav-item:hover {
-  background: rgba(255, 255, 255, 0.08);
-  color: rgba(255, 255, 255, 0.9);
-}
-
-.nav-item.active {
-  background: rgba(76, 110, 245, 0.2);
-  color: #fff;
-}
-
-.nav-item.active::before {
-  content: '';
-  position: absolute;
-  left: -12px;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 3px;
-  height: 20px;
-  background: #4c6ef5;
-  border-radius: 0 3px 3px 0;
-}
-
-.nav-label {
-  white-space: nowrap;
-}
-
-/* 底部用户区域 */
-.sidebar-footer {
-  padding: 12px;
-  border-top: 1px solid rgba(255, 255, 255, 0.06);
-}
-
-.user-card {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 10px;
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.05);
-}
-
-.user-avatar {
-  width: 32px;
-  height: 32px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: #4c6ef5;
-  border-radius: 50%;
-  color: #fff;
-  font-size: 14px;
-  font-weight: 700;
-  flex-shrink: 0;
-}
-
-.user-meta {
-  display: flex;
-  flex-direction: column;
-  flex: 1;
-  min-width: 0;
-}
-
-.user-name {
-  color: #fff;
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 1.3;
-}
-
-.user-role {
-  color: rgba(255, 255, 255, 0.45);
-  font-size: 11px;
-}
-
-.logout-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  border: none;
-  border-radius: 6px;
-  background: transparent;
-  color: rgba(255, 255, 255, 0.5);
+  padding: 8px 16px;
+  background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
   cursor: pointer;
-  transition: all 0.15s ease;
-  flex-shrink: 0;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  user-select: none;
 }
 
-.logout-btn:hover {
-  background: rgba(239, 68, 68, 0.3);
-  color: #ef4444;
+.time-display:hover {
+  background: linear-gradient(135deg, #f1f5f9 0%, #e2e8f0 100%);
+  border-color: #cbd5e1;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
 }
 
-.login-card {
+.time-display:active {
+  transform: translateY(0);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+}
+
+.time-icon {
+  width: 32px;
+  height: 32px;
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 10px 12px;
+  justify-content: center;
+  background: linear-gradient(135deg, #2c3e50 0%, #374151 100%);
   border-radius: 8px;
-  color: rgba(255, 255, 255, 0.65);
-  text-decoration: none;
+  color: white;
   font-size: 14px;
-  font-weight: 500;
-  transition: all 0.15s ease;
+  transition: all 0.3s ease;
 }
 
-.login-card:hover {
-  background: rgba(255, 255, 255, 0.08);
-  color: #fff;
+.time-display:hover .time-icon {
+  transform: scale(1.05);
+  box-shadow: 0 2px 8px rgba(44, 62, 80, 0.3);
 }
 
-/* ===== 右侧主区域 ===== */
-.main-area {
-  flex: 1;
+.time-content {
   display: flex;
   flex-direction: column;
-  overflow: hidden;
+  min-width: 80px;
 }
 
-/* 顶部栏 */
-.top-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  height: 56px;
-  padding: 0 24px;
-  background: #fff;
-  border-bottom: 1px solid #e8e8e8;
-  flex-shrink: 0;
+.time-value {
+  font-size: 18px;
+  font-weight: 700;
+  color: #1e293b;
+  letter-spacing: 1px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
 }
 
-.page-title {
-  font-size: 16px;
-  font-weight: 600;
-  color: #1a1a2e;
-}
-
-.top-bar-right {
-  display: flex;
-  align-items: center;
-}
-
-.top-bar-desc {
+.date-value {
   font-size: 13px;
-  color: #999;
+  font-weight: 500;
+  color: #475569;
+  line-height: 1.2;
 }
 
-/* 内容区域 */
-.main-content {
-  flex: 1;
-  padding: 20px 24px;
-  overflow-y: auto;
+.time-toggle {
+  color: #94a3b8;
+  font-size: 10px;
+  opacity: 0;
+  transform: translateX(-5px);
+  transition: all 0.3s ease;
 }
 
-/* 响应式 */
-@media (max-width: 768px) {
-  .sidebar {
-    width: 60px;
-    min-width: 60px;
-  }
+.time-display:hover .time-toggle {
+  opacity: 1;
+  transform: translateX(0);
+}
 
-  .sidebar .logo-text,
-  .sidebar .nav-label,
-  .sidebar .nav-section-title,
-  .sidebar .user-meta,
-  .sidebar .login-card span {
-    display: none;
-  }
+/* 动画效果 */
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
+}
 
-  .sidebar-logo {
-    justify-content: center;
-  }
-
-  .nav-item {
-    justify-content: center;
-    padding: 10px;
-  }
-
-  .nav-item.active::before {
-    left: -12px;
-  }
-
-  .user-card {
-    justify-content: center;
-    padding: 8px;
-  }
-
-  .top-bar {
-    padding: 0 16px;
-  }
-
-  .main-content {
-    padding: 16px;
-  }
+.time-value::after {
+  content: '';
+  display: inline-block;
+  width: 2px;
+  height: 16px;
+  background: #2c3e50;
+  margin-left: 2px;
+  vertical-align: middle;
+  animation: pulse 1s ease-in-out infinite;
 }
 </style>

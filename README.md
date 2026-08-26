@@ -38,8 +38,10 @@
 | **嵌入模型** | Sentence-BERT (all-MiniLM-L6-v2 / BGE-large-zh-v1.5) |
 | **大语言模型** | 通过 API 调用（支持 SiliconFlow、阿里云 DashScope、OpenAI 兼容接口） |
 | **视觉检测** | YOLOv8n (Ultralytics) |
-| **前端框架** | Vue 3 (Composition API) + Element Plus |
-| **构建工具** | Vite |
+| **前端框架** | Vue 3 (Composition API) + Element Plus + Tailwind CSS |
+| **构建工具** | Vite 4.5 |
+| **路由模式** | Hash 模式（createWebHashHistory） |
+| **HTTP 客户端** | Axios（自动 token 拦截） |
 | **认证方式** | JWT (PyJWT + passlib) |
 | **包管理** | Python: uv, Node.js: npm |
 
@@ -68,18 +70,18 @@ lab-safety-system/
 │   └── run.py                  # 启动入口（备用）
 ├── frontend/                   # Vue 3 前端
 │   ├── src/
-│   │   ├── views/              # 页面
+│   │   ├── views/              # 页面组件
 │   │   │   ├── Home.vue             # 问答页面
 │   │   │   ├── ImageInspect.vue     # 图像识别
 │   │   │   ├── InspectionManage.vue # 检查管理
 │   │   │   ├── UserManage.vue       # 用户管理
 │   │   │   ├── Login.vue            # 登录
 │   │   │   └── Register.vue         # 注册
-│   │   ├── router/index.js     # 路由配置
-│   │   ├── App.vue             # 根组件
-│   │   └── main.js             # 入口
-│   ├── index.html
-│   ├── vite.config.js
+│   │   ├── router/index.js     # 路由配置（Hash 模式）
+│   │   ├── App.vue             # 根组件（侧边栏 + 顶栏 + 内容区）
+│   │   └── main.js             # 入口（Element Plus + Axios）
+│   ├── index.html              # HTML 入口（Tailwind CDN）
+│   ├── vite.config.js          # Vite 配置（代理 /api → :8001）
 │   └── package.json
 ├── data/                       # 数据目录
 │   ├── knowledge/              # 知识库文档（txt/pdf/docx）
@@ -139,8 +141,10 @@ cd backend
 python -c "from app.dataset_loader import DatasetLoader; loader = DatasetLoader(); loader.add_sample_data()"
 
 # 启动后端
-python main.py
+cd backend
+..\.venv\Scripts\python.exe main.py
 # 服务运行在 http://localhost:8001
+# API 文档: http://localhost:8001/docs
 ```
 
 ### 3. 前端配置与启动
@@ -149,6 +153,7 @@ python main.py
 cd frontend
 npm install
 npm run dev
+# 或: npx vite --host 0.0.0.0 --port 5173
 # 开发服务器运行在 http://localhost:5173
 # API 请求自动代理到 http://localhost:8001
 ```
@@ -156,8 +161,32 @@ npm run dev
 ### 4. 访问系统
 
 - 打开浏览器访问 http://localhost:5173
-- 注册新用户或使用已有账号登录
+- 注册新用户或使用已有账号登录（演示账号: demo / demo123）
 - 开始使用安全问答、图像识别、检查管理等功能
+
+## 前端说明
+
+### 布局结构
+
+- 左侧：白色侧边栏（导航 + 用户信息）
+- 右上：标题栏（当前页面名称 + 日期）
+- 右下：内容区（路由视图）
+
+### 路由模式
+
+前端使用 **Hash 模式**（URL 带 `#/`），无需服务端 SPA 回退配置。
+
+### 认证流程
+
+1. 登录后 JWT Token 存储在 localStorage 的 `lab_token` key 中
+2. 用户信息存储在 `lab_user` key 中
+3. Axios 请求拦截器自动附加 `Authorization: Bearer <token>` 头
+4. 刷新页面时 App.vue 自动从 localStorage 恢复登录状态
+
+### API 代理
+
+Vite 开发服务器将 `/api/*` 请求代理到 `http://localhost:8001`：
+- 前端请求: `/api/user/login` → Vite 代理 → `http://localhost:8001/api/user/login`
 
 ## API 文档
 
@@ -210,7 +239,7 @@ python -c "from app.dataset_loader import DatasetLoader; loader = DatasetLoader(
 ```
 
 ### Q: 前端页面刷新后提示未登录？
-A: 这是正常的安全行为。如果已登录，系统会自动恢复登录状态（JWT Token 保存在 localStorage 中）。
+A: 这是正常的安全行为。如果已登录，系统会自动恢复登录状态（JWT Token 保存在 localStorage 的 `lab_token` 中）。
 
 ## License
 

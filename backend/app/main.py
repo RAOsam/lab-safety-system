@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from .database import engine, Base
-from .routers import qa, user, image_inspect, inspection
+from .routers import qa, user, image_inspect, inspection, dataset_api
 from .routers.user import frontend_router as user_frontend_router
 
 # 创建数据库表
@@ -25,6 +25,7 @@ app.include_router(image_inspect.router)
 app.include_router(inspection.router)
 app.include_router(inspection.frontend_router)
 app.include_router(user_frontend_router)
+app.include_router(dataset_api.router)
 
 @app.get("/")
 def root():

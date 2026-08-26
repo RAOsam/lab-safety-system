@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>实验室安全 - 图片标注工具</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: sans-serif; background: #f0f2f5; padding: 20px; }
+.container { max-width: 1200px; margin: 0 auto; }
+h1 { margin-bottom: 16px; color: #2c3e50; }
+.toolbar { display: flex; gap: 10px; align-items: center; margin-bottom: 12px; flex-wrap: wrap; }
+.btn { padding: 8px 16px; border: none; border-radius: 6px; cursor: pointer; font-size: 14px; }
+.btn-primary { background: #2c3e50; color: white; }
+.btn-success { background: #27ae60; color: white; }
+.btn-danger { background: #e74c3c; color: white; }
+.btn-info { background: #3498db; color: white; }
+.btn-sm { padding: 4px 10px; font-size: 12px; }
+select { padding: 6px; border-radius: 4px; border: 1px solid #ccc; }
+.canvas-wrap { position: relative; background: #ddd; border-radius: 8px; overflow: hidden; }
+canvas { display: block; max-width: 100%; }
+.stats { margin-top: 10px; color: #666; font-size: 13px; }
+.instructions { background: #fff3cd; padding: 10px 16px; border-radius: 6px; margin-bottom: 12px; font-size: 14px; }
+</style>
+</head>
+<body>
+<div class="container">
+<h1>🔬 实验室图片标注工具</h1>
+<div class="instructions">
+📌 操作说明：<br>
+1. 点击图片上的物体，拖拽画出矩形框<br>
+2. 选择类别后点击"确定标注"<br>
+3. 点击已有框可选中后按 Delete 删除<br>
+4. 标注完一张后点击"保存并下一张"
+</div>
+<div class="toolbar">
+<select id="classSelect">
+<option value="0">气瓶 (gas_cylinder)</option>
+<option value="1">插板/排插 (power_strip)</option>
+<option value="2">灭火器 (fire_extinguisher)</option>
+<option value="3">化学品容器 (chemical_container)</option>
+</select>
+<button class="btn btn-primary" onclick="saveCurrent()">💾 保存并下一张</button>
+<button class="btn btn-danger" onclick="clearBoxes()">🗑 清空当前标注</button>
+<button class="btn btn-info" onclick="prevImage()">⬅ 上一张</button>
+<button class="btn btn-info" onclick="nextImage()">下一张 ➡</button>
+<span id="imageInfo" style="margin-left:10px;color:#666;"></span>
+</div>
+<div class="canvas-wrap">
+<canvas id="canvas"></canvas>
+</div>
+<div class="stats" id="stats">无标注</div>
+</div>
+
+<script>
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+const classSelect = document.getElementById('classSelect');
+const imageInfo = document.getElementById('imageInfo');
+const stats = document.getElementById('stats');
+
+let images = [];
+let currentIdx = 0;
+let img = new Image();
+let boxes = [];
+let drawing = false;
+let startX, startY, currentBox = null;
+let selectedBox = -1;
+
+// 加载图片列表
+async function loadImages() {
+    const res = await fetch('http://localhost:8001/api/dataset/images');
+    images = await res.json();
+    if (images.length === 0) {
+        document.body.innerHTML = '<h2>没有找到图片，请先将图片放到 dataset/images/train/ 目录</h2>';
+        return;
+    }
+    loadImage(0);
+}
+
+function loadImage(idx) {
+    if (idx < 0 || idx >= images.length) return;
+    currentIdx = idx;
+    const imgPath = 'http://localhost:8001/api/dataset/images/' + encodeURIComponent(images[idx]);
+    img.onload = function() {
+        canvas.width = img.width;
+        canvas.height = img.height;
+        ctx.drawImage(img, 0, 0);
+        imageInfo.textContent = (idx + 1) + '/' + images.length + ' - ' + images[idx];
+        loadLabels();
+    };
+    img.src = imgPath;
+}
+
+function loadLabels() {
+    const name = images[currentIdx];
+    fetch('http://localhost:8001/api/dataset/labels/' + encodeURIComponent(name))
+        .then(r => r.json())
+        .then(data => {
+            boxes = data.boxes || [];
+            selectedBox = -1;
+            drawBoxes();
+            updateStats();
+        });
+}
+
+function updateStats() {
+    const counts = {};
+    boxes.forEach(b => {
+        cats = ['气瓶','插板','灭火器','容器'];
+        const c = cats[b.cls] || '未知';
+        counts[c] = (counts[c] || 0) + 1;
+    });
+    const text = Object.entries(counts).map(([k,v]) => k + ':' + v).join(', ');
+    stats.textContent = boxes.length + ' 个标注' + (text ? ' (' + text + ')' : '');
+}
+
+function drawBoxes() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(img, 0, 0);
+    const colors = ['#e74c3c', '#f39c12', '#3498db', '#27ae60'];
+    boxes.forEach((b, i) => {
+        const x = b.x * canvas.width;
+        const y = b.y * canvas.height;
+        const w = b.w * canvas.width;
+        const h = b.h * canvas.height;
+        ctx.strokeStyle = i === selectedBox ? '#fff' : colors[b.cls];
+        ctx.lineWidth = i === selectedBox ? 3 : 2;
+        ctx.strokeRect(x, y, w, h);
+        ctx.fillStyle = colors[b.cls];
+        ctx.font = '14px sans-serif';
+        const label = ['气瓶','插板','灭火器','容器'][b.cls] || '?';
+        ctx.fillRect(x, y - 20, ctx.measureText(label).width + 8, 20);
+        ctx.fillStyle = '#fff';
+        ctx.fillText(label, x + 4, y - 5);
+    });
+    if (currentBox) {
+        const x = currentBox.x * canvas.width;
+        const y = currentBox.y * canvas.height;
+        const w = currentBox.w * canvas.width;
+        const h = currentBox.h * canvas.height;
+        ctx.strokeStyle = 'rgba(255,255,0,0.8)';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([5, 5]);
+        ctx.strokeRect(x, y, w, h);
+        ctx.setLineDash([]);
+    }
+}
+
+canvas.onmousedown = function(e) {
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = canvas.width / rect.width;
+    const scaleY = canvas.height / rect.height;
+    const mx = (e.clientX - rect.left) * scaleX;
+    const my = (e.clientY - rect.top) * scaleY;
+    
+    // 检查是否点击了已有框
+    selectedBox = -1;
+    for (let i = boxes.length - 1; i >= 0; i--) {
+        const b = boxes[i];
+        const x = b.x * canvas.width;
+        const y = b.y * canvas.height;
+        const w = b.w * canvas.width;
+        const h = b.h * canvas.height;
+        if (mx >= x && mx <= x + w && my >= y && my <= y + h) {
+            selectedBox = i;
+            drawBoxes();
+            return;
+        }
+    }
+    
+    drawing = true;
+    startX = mx / canvas.width;
+    startY = my / canvas.height;
+};
+
+canvas.onmousemove = function(e) {
+    if (!drawing) return;
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = canvas.width / rect.width;
+    const scaleY = canvas.height / rect.height;
+    const mx = (e.clientX - rect.left) * scaleX;
+    const my = (e.clientY - rect.top) * scaleY;
+    const x = Math.min(startX, mx / canvas.width);
+    const y = Math.min(startY, my / canvas.height);
+    const w = Math.abs(mx / canvas.width - startX);
+    const h = Math.abs(my / canvas.height - startY);
+    currentBox = { x, y, w, h, cls: parseInt(classSelect.value) };
+    drawBoxes();
+};
+
+canvas.onmouseup = function() {
+    if (!drawing || !currentBox) return;
+    if (currentBox.w > 0.01 && currentBox.h > 0.01) {
+        boxes.push({...currentBox});
+    }
+    currentBox = null;
+    drawing = false;
+    drawBoxes();
+    updateStats();
+};
+
+document.onkeydown = function(e) {
+    if (e.key === 'Delete' || e.key === 'Backspace') {
+        if (selectedBox >= 0 && selectedBox < boxes.length) {
+            boxes.splice(selectedBox, 1);
+            selectedBox = -1;
+            drawBoxes();
+            updateStats();
+        }
+    }
+};
+
+function clearBoxes() {
+    boxes = [];
+    selectedBox = -1;
+    drawBoxes();
+    updateStats();
+}
+
+async function saveCurrent() {
+    const name = images[currentIdx];
+    const res = await fetch('http://localhost:8001/api/dataset/save', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({filename: name, boxes: boxes})
+    });
+    const data = await res.json();
+    if (data.ok) {
+        alert('已保存 ' + boxes.length + ' 个标注');
+        nextImage();
+    } else {
+        alert('保存失败: ' + data.error);
+    }
+}
+
+function nextImage() { loadImage(currentIdx + 1); }
+function prevImage() { loadImage(currentIdx - 1); }
+
+loadImages();
+</script>
+</body>
+</html>
