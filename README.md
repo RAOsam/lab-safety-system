@@ -15,7 +15,7 @@
 - 上传实验室照片，YOLOv8 自动检测物体（设备、化学品、消防设施等）
 - LLM 分析检测结果，推断潜在安全隐患
 - 针对每个隐患生成处置步骤和预防建议
-- 支持 80 类 COCO 数据集的物体检测，过滤实验室相关类别
+- 基于自定义训练的 4 类实验室安全物体检测模型（气瓶、插板/排插、灭火器、化学品容器）
 
 ### 📋 安全检查管理
 - 创建和跟踪安全检查记录
@@ -37,7 +37,7 @@
 | **向量数据库** | ChromaDB |
 | **嵌入模型** | Sentence-BERT (all-MiniLM-L6-v2 / BGE-large-zh-v1.5) |
 | **大语言模型** | 通过 API 调用（支持 SiliconFlow、阿里云 DashScope、OpenAI 兼容接口） |
-| **视觉检测** | YOLOv8n (Ultralytics) |
+| **视觉检测** | YOLOv8n (Ultralytics) + 自定义训练模型 (4类) |
 | **前端框架** | Vue 3 (Composition API) + Element Plus + Tailwind CSS |
 | **构建工具** | Vite 4.5 |
 | **路由模式** | Hash 模式（createWebHashHistory） |
@@ -86,8 +86,14 @@ lab-safety-system/
 ├── data/                       # 数据目录
 │   ├── knowledge/              # 知识库文档（txt/pdf/docx）
 │   └── vector_db/              # ChromaDB 向量数据库
+├── dataset/                    # YOLO 训练数据集
+│   ├── images/                 # 训练/验证图片
+│   ├── labels/                 # 标注文件（YOLO格式）
+│   └── runs/                   # 训练结果
+├── frontend/annotator.html     # 在线标注工具
 ├── models/                     # ML 模型文件
-│   └── yolov8n.pt
+│   ├── yolov8n.pt              # COCO 预训练模型
+│   └── yolov8n_custom.pt       # 自定义训练模型（4类）
 ├── scripts/                    # 工具脚本
 │   └── build_knowledge_base.py # 知识库构建脚本
 ├── pyproject.toml              # Python 项目配置
@@ -161,7 +167,9 @@ npm run dev
 ### 4. 访问系统
 
 - 打开浏览器访问 http://localhost:5173
-- 注册新用户或使用已有账号登录（演示账号: demo / demo123）
+- 注册新用户或使用已有账号登录
+- 演示账号: `demo / demo123`（普通用户）
+- 管理员账号: `raoruoyan / raoruoyan666` 或 `admin2 / admin123456`
 - 开始使用安全问答、图像识别、检查管理等功能
 
 ## 前端说明
@@ -213,17 +221,17 @@ Vite 开发服务器将 `/api/*` 请求代理到 `http://localhost:8001`：
 | 变量 | 说明 | 默认值 |
 |------|------|--------|
 | `MYSQL_URL` | MySQL 数据库连接 URL | `mysql+pymysql://root:root@localhost:3306/lab_safety` |
-| `API_BASE_URL` | LLM API 地址 | `https://api.siliconflow.cn/v1` |
+| `API_BASE_URL` | LLM API 地址 | `https://dashscope.aliyuncs.com/compatible-mode/v1` |
 | `API_KEY` | LLM API 密钥 | （必填） |
 | `EMBEDDING_MODEL` | 向量嵌入模型 | `all-MiniLM-L6-v2` |
 | `CHROMA_PERSIST_DIR` | 向量数据库路径 | `../data/vector_db` |
 | `KNOWLEDGE_DIR` | 知识库文档路径 | `../data/knowledge` |
-| `YOLO_MODEL_PATH` | YOLO 模型路径 | `./models/yolov8n.pt` |
+| `YOLO_MODEL_PATH` | YOLO 模型路径 | `./models/yolov8n_custom.pt` |
 
 ### 支持的 LLM 提供商
 
-- **SiliconFlow** (`https://api.siliconflow.cn/v1`) — 默认，模型: `Qwen/Qwen3-8B`
-- **阿里云 DashScope** (`https://dashscope.aliyuncs.com/compatible-mode/v1`) — 模型: `qwen3.6-plus`
+- **阿里云 DashScope** (`https://dashscope.aliyuncs.com/compatible-mode/v1`) — 当前使用，模型: `qwen3.6-plus`
+- **SiliconFlow** (`https://api.siliconflow.cn/v1`) — 备用，模型: `Qwen/Qwen3-8B`
 - **OpenAI 兼容接口** — 设置对应 API 地址和密钥
 
 ## 常见问题
