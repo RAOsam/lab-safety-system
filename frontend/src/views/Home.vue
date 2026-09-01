@@ -60,10 +60,12 @@
               </div>
             </div>
             
-            <!-- 加载状态 -->
+            <!-- Loading / Streaming unified display -->
             <div v-if="loading" class="message-item ai-message">
-              <div class="message-content loading">
-                正在思考中...
+              <div class="message-content streaming-display">
+                <span v-if="!streamingText" class="thinking-text">正在思考...</span>
+                <span v-else>{{ streamingText }}</span>
+                <span v-if="streamingText" class="cursor-blank">|</span>
               </div>
             </div>
           </div>
@@ -163,8 +165,10 @@ const getRiskColor = (level) => {
 
 const userMessage = ref('')
 const messages = ref([])
-const loading = ref(false)
 const chatContainer = ref(null)
+const loading = ref(false)
+const streamingText = ref('')
+let currentStreamInterval = null // cleanup timer
 
 // 获取当前登录用户ID
 const getUserId = () => {
@@ -201,25 +205,84 @@ const sendMessage = async () => {
   
   userMessage.value = ''
   loading.value = true
+  streamingText.value = ''
   scrollToBottom()
 
   try {
-    const res = await axios.post('/api/qa/ask', { 
-      user_id: getUserId(),
-      question: message 
+    const response = await fetch('/api/qa/ask/stream', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ 
+        user_id: getUserId(),
+        question: message 
+      })
     })
-    
-    const parsed = formatAnswer(res.data.answer)
+
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}`)
+    }
+
+    // Add placeholder for streaming message
+    const msgIndex = messages.value.length
     messages.value.push({
       role: 'assistant',
-      content: res.data.answer,
-      parsed: parsed
+      content: '',
+      isStreaming: true,
+      parsed: []
     })
+
+    const reader = response.body.getReader()
+    const decoder = new TextDecoder()
+    let fullAnswer = ''
+    let buffer = ''
     
-    scrollToBottom()
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done) break
+      
+      buffer += decoder.decode(value, { stream: false })
+      const parts = buffer.split('\n')
+      buffer = parts.pop() // Keep partial line
+      
+      for (const part of parts) {
+        if (part.startsWith('data: ')) {
+          try {
+            const jsonStr = part.slice(6)
+            const data = JSON.parse(jsonStr)
+            if (data.content) {
+              fullAnswer += data.content
+              streamingText.value = fullAnswer
+              
+              // Update message immediately
+              if (messages.value[msgIndex]) {
+                messages.value[msgIndex].content = fullAnswer
+              }
+              scrollToBottom()
+            }
+          } catch (e) {
+            console.error('Parse error:', e.message)
+          }
+        }
+      }
+    }
+    
+    // Finalize
+    const parsed = formatAnswer(fullAnswer)
+    messages.value[msgIndex] = {
+      role: 'assistant',
+      content: fullAnswer,
+      parsed: parsed
+    }
+    streamingText.value = ''
+    
   } catch (error) {
     console.error('提问失败:', error)
     ElMessage.error('提问失败，请重试')
+    if (streamingText.value) {
+      streamingText.value = ''
+    }
   } finally {
     loading.value = false
   }
@@ -485,6 +548,39 @@ onMounted(() => {
   display: flex;
   flex-direction: column;
   gap: 6px;
+}
+
+/* Unified streaming display styles */
+.streaming-display {
+  min-height: 24px;
+  white-space: pre-wrap;
+  line-height: 1.6;
+}
+
+.thinking-text {
+  color: #94a3b8;
+  font-style: italic;
+  animation: pulse 1.5s ease-in-out infinite;
+}
+
+.cursor-blank {
+  display: inline-block;
+  width: 2px;
+  height: 1.2em;
+  background-color: #2c3e50;
+  margin-left: 1px;
+  vertical-align: middle;
+  animation: cursorBlink 0.8s step-end infinite;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.4; }
+}
+
+@keyframes cursorBlink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0; }
 }
 
 .section-label {

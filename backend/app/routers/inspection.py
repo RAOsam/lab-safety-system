@@ -33,7 +33,17 @@ def create_record(record: InspectionCreate, db: Session = Depends(lambda: Sessio
     db.add(db_record)
     db.commit()
     db.refresh(db_record)
-    return db_record
+    return {
+        "id": db_record.id,
+        "description": db_record.hazard_description,
+        "location": db_record.location,
+        "level": db_record.risk_level,
+        "discovery_time": db_record.created_at.isoformat() if db_record.created_at else None,
+        "responsible_person": db_record.responsible_person,
+        "deadline": db_record.deadline.isoformat() if db_record.deadline else None,
+        "status": "pending",
+        "created_at": db_record.created_at.isoformat() if db_record.created_at else None
+    }
 
 @router.get("/list")
 def list_records(skip: int = 0, limit: int = 100, db: Session = Depends(lambda: SessionLocal())):
@@ -74,22 +84,36 @@ class FrontendInspectionCreate(BaseModel):
     level: str  # low/medium/high
     discovery_time: datetime
     responsible_person: str
-    deadline: date
+    deadline: Optional[date] = None
 
 @frontend_router.post("/inspections")
 def frontend_create_record(record: FrontendInspectionCreate, db: Session = Depends(lambda: SessionLocal())):
+    if record.deadline:
+        deadline_val = datetime.combine(record.deadline, datetime.min.time())
+    else:
+        deadline_val = None
     db_record = InspectionRecord(
         location=record.location,
         inspector=record.responsible_person,
         hazard_description=record.description,
         risk_level=record.level,
         responsible_person=record.responsible_person,
-        deadline=datetime.combine(record.deadline, datetime.min.time())
+        deadline=deadline_val
     )
     db.add(db_record)
     db.commit()
     db.refresh(db_record)
-    return db_record
+    return {
+        "id": db_record.id,
+        "description": db_record.hazard_description,
+        "location": db_record.location,
+        "level": db_record.risk_level,
+        "discovery_time": db_record.created_at.isoformat() if db_record.created_at else None,
+        "responsible_person": db_record.responsible_person,
+        "deadline": db_record.deadline.isoformat() if db_record.deadline else None,
+        "status": "pending",
+        "created_at": db_record.created_at.isoformat() if db_record.created_at else None
+    }
 
 @frontend_router.get("/inspections")
 def frontend_list_records(skip: int = 0, limit: int = 100, db: Session = Depends(lambda: SessionLocal())):

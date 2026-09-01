@@ -50,6 +50,7 @@
                 <el-date-picker
                   v-model="inspectionForm.discovery_time"
                   type="datetime"
+                  value-format="YYYY-MM-DD HH:mm:ss"
                   placeholder="选择发现时间"
                   style="width: 100%"
                 />
@@ -66,6 +67,7 @@
                 <el-date-picker
                   v-model="inspectionForm.deadline"
                   type="date"
+                  value-format="YYYY-MM-DD"
                   placeholder="选择整改截止日期"
                   style="width: 100%"
                 />
@@ -175,11 +177,14 @@ const completedCount = computed(() =>
 )
 
 const submitInspection = async () => {
+  console.log('🔍 [检查管理] 准备提交数据:', JSON.parse(JSON.stringify(inspectionForm.value)))
   
   try {
-        submitting.value = true
+    submitting.value = true
+    console.log('🔍 [检查管理] 正在发送请求到 /api/inspections...')
 
     const res = await axios.post('/api/inspections', inspectionForm.value)
+    console.log('✅ [检查管理] 提交成功，响应:', res.data)
     
     inspections.value.unshift(res.data)
     ElMessage.success('添加成功')
@@ -194,8 +199,28 @@ const submitInspection = async () => {
       deadline: null
     }
   } catch (error) {
-    console.error('提交失败:', error)
-    ElMessage.error('提交失败，请重试')
+    console.error('❌ [检查管理] 提交失败详情:')
+    console.error('  - 错误对象:', error)
+    console.error('  - 错误消息:', error.message)
+    if (error.response) {
+      console.error('  - 状态码:', error.response.status)
+      console.error('  - 响应数据(完整):', JSON.stringify(error.response.data))
+      if (error.response.data?.detail) {
+        console.error('  - 验证错误详情:')
+        error.response.data.detail.forEach((err, i) => {
+          console.error(`    [${i}] loc: ${JSON.stringify(err.loc)}, msg: "${err.msg}"`)
+        })
+      }
+      console.error('  - 请求URL:', error.config?.url)
+      console.error('  - 请求数据:', JSON.stringify(error.config?.data))
+    } else if (error.request) {
+      console.error('  - 请求已发出但没有收到响应')
+      console.error('  - 请求URL:', error.config?.url)
+    } else {
+      console.error('  - 设置请求时发生错误:', error.message)
+    }
+    const errorMsg = error.response?.data?.detail || error.message || '未知错误'
+    ElMessage.error('提交失败: ' + errorMsg)
   } finally {
     submitting.value = false
   }
@@ -541,7 +566,4 @@ onMounted(() => {
   }
 }
 </style>
-
-
-
 

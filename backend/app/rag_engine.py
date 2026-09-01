@@ -4,13 +4,16 @@ os.environ["HUGGINGFACE_HUB_CACHE"] = "./.cache/huggingface"
 
 import chromadb
 from chromadb.config import Settings
-from .config import CHROMA_PERSIST_DIR
+from .config import CHROMA_PERSIST_DIR, EMBEDDING_MODEL
+import os as _os
 from .embedding import SentenceTransformerEmbedding
 
 class RAGEngine:
     def __init__(self):
         try:
-            self.embedding_fn = SentenceTransformerEmbedding()
+            em_name = _os.getenv("EMBEDDING_MODEL") or EMBEDDING_MODEL or "BAAI/bge-large-zh-v1.5"
+            print(f"[RAG] Loading embedding model: {em_name}")
+            self.embedding_fn = SentenceTransformerEmbedding(em_name)
             self.client = chromadb.PersistentClient(
                 path=CHROMA_PERSIST_DIR,
                 settings=Settings(anonymized_telemetry=False)
@@ -19,6 +22,15 @@ class RAGEngine:
                 name="lab_safety_knowledge"
             )
             print(f"成功连接到向量数据库: {CHROMA_PERSIST_DIR}")
+            
+            # 预热嵌入模型（避免首次请求冷启动延迟）
+            import time
+            print("[RAG] Warming up embedding model...")
+            warmup_start = time.time()
+            self.embedding_fn(["实验室安全"])
+            warmup_elapsed = time.time() - warmup_start
+            print(f"[RAG] Embedding model warmed up in {warmup_elapsed:.1f}s")
+            
             self.embedding_available = True
         except Exception as e:
             print(f"初始化RAG引擎失败: {e}")

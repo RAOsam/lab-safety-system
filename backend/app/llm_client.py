@@ -31,9 +31,10 @@ class ApiClient:
         elif self.provider == "openai":
             return "gpt-4o-mini"
         else:
-            return "Qwen/Qwen2-7B-Instruct"
+            # Default fallback to qwen-plus which has long context
+            return "qwen3.6-plus"
 
-    def generate(self, prompt: str, max_new_tokens=512):
+    def generate(self, prompt: str, max_new_tokens=4096):
         headers = {
             "Content-Type": "application/json",
         }

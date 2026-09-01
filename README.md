@@ -6,16 +6,15 @@
 
 ### 📝 智能问答
 - 基于 RAG（检索增强生成）的实验室安全知识问答
-- 本地知识库向量检索 + LLM 生成回答
-- 支持流式和非流式两种问答模式
-- 自动识别打招呼/闲聊与安全相关问题
-- 标准化的回答格式：隐患类型、风险等级、处置步骤、预防建议
+- 本地知识库向量检索 + LLM 生成回答（~900 条安全知识库，覆盖 19 个分类）
+- 流式输出：打字机效果，首字延迟 < 0.5 秒（/api/qa/ask/stream）
+- 自动识别闲聊/知识/紧急问题，动态切换回答模板
+- **纯文本输出**：禁止 Markdown 符号，直接显示可读内容
 
 ### 🔍 图像隐患识别
-- 上传实验室照片，YOLOv8 自动检测物体（设备、化学品、消防设施等）
+- 上传实验室照片，YOLOv8 自动检测物体
 - LLM 分析检测结果，推断潜在安全隐患
-- 针对每个隐患生成处置步骤和预防建议
-- 基于自定义训练的 4 类实验室安全物体检测模型（气瓶、插板/排插、灭火器、化学品容器）
+- 支持 4 类自定义训练目标：气瓶、插板/排插、灭火器、化学品容器
 
 ### 📋 安全检查管理
 - 创建和跟踪安全检查记录
@@ -33,17 +32,16 @@
 | 组件 | 技术 |
 |------|------|
 | **后端框架** | FastAPI + Uvicorn (Python 3.11+) |
-| **数据库** | MySQL (SQLAlchemy ORM) |
-| **向量数据库** | ChromaDB |
-| **嵌入模型** | Sentence-BERT (all-MiniLM-L6-v2 / BGE-large-zh-v1.5) |
-| **大语言模型** | 通过 API 调用（支持 SiliconFlow、阿里云 DashScope、OpenAI 兼容接口） |
-| **视觉检测** | YOLOv8n (Ultralytics) + 自定义训练模型 (4类) |
+| **数据库** | MySQL 8+ (SQLAlchemy ORM) |
+| **向量数据库** | ChromaDB (PersistentClient) |
+| **嵌入模型** | Sentence-BERT BAAI/bge-large-zh-v1.5 (1024 维，中文优化) |
+| **大语言模型** | 阿里云 DashScope qwen3.6-plus / SiliconFlow / OpenAI 兼容接口 |
+| **视觉检测** | YOLOv8n + 自定义训练模型 (4 类) |
 | **前端框架** | Vue 3 (Composition API) + Element Plus + Tailwind CSS |
 | **构建工具** | Vite 4.5 |
-| **路由模式** | Hash 模式（createWebHashHistory） |
-| **HTTP 客户端** | Axios（自动 token 拦截） |
+| **路由模式** | Hash 模式 (createWebHashHistory) |
 | **认证方式** | JWT (PyJWT + passlib) |
-| **包管理** | Python: uv, Node.js: npm |
+| **包管理** | uv (Python), npm (Node.js) |
 
 ## 项目结构
 
@@ -52,14 +50,14 @@ lab-safety-system/
 ├── backend/                    # FastAPI 后端
 │   ├── app/
 │   │   ├── routers/            # API 路由
-│   │   │   ├── qa.py           #   问答接口
+│   │   │   ├── qa.py           #   问答接口（含流式）
 │   │   │   ├── user.py         #   用户管理
-│   │   │   ├── image_inspect.py #  图片检测
+│   │   │   ├── image_inspect.py # 图片检测
 │   │   │   └── inspection.py   #   检查记录
 │   │   ├── auth.py             # JWT 认证
 │   │   ├── config.py           # 配置加载
 │   │   ├── database.py         # 数据库连接
-│   │   ├── dataset_loader.py   # 数据集加载/知识库构建
+│   │   ├── dataset_loader.py   # 数据集/知识库构建
 │   │   ├── embedding.py        # 向量嵌入模型
 │   │   ├── llm_client.py       # LLM API 客户端
 │   │   ├── main.py             # FastAPI 应用入口
@@ -77,23 +75,18 @@ lab-safety-system/
 │   │   │   ├── UserManage.vue       # 用户管理
 │   │   │   ├── Login.vue            # 登录
 │   │   │   └── Register.vue         # 注册
-│   │   ├── router/index.js     # 路由配置（Hash 模式）
+│   │   ├── router/index.js     # 路由配置
 │   │   ├── App.vue             # 根组件（侧边栏 + 顶栏 + 内容区）
 │   │   └── main.js             # 入口（Element Plus + Axios）
-│   ├── index.html              # HTML 入口（Tailwind CDN）
+│   ├── index.html              # HTML 入口
 │   ├── vite.config.js          # Vite 配置（代理 /api → :8001）
 │   └── package.json
 ├── data/                       # 数据目录
 │   ├── knowledge/              # 知识库文档（txt/pdf/docx）
-│   └── vector_db/              # ChromaDB 向量数据库
-├── dataset/                    # YOLO 训练数据集
-│   ├── images/                 # 训练/验证图片
-│   ├── labels/                 # 标注文件（YOLO格式）
-│   └── runs/                   # 训练结果
-├── frontend/annotator.html     # 在线标注工具
+│   └── vector_db/              # ChromaDB 持久化向量库
 ├── models/                     # ML 模型文件
 │   ├── yolov8n.pt              # COCO 预训练模型
-│   └── yolov8n_custom.pt       # 自定义训练模型（4类）
+│   └── yolov8n_custom.pt       # 自定义训练模型（4 类）
 ├── scripts/                    # 工具脚本
 │   └── build_knowledge_base.py # 知识库构建脚本
 ├── pyproject.toml              # Python 项目配置
@@ -105,9 +98,10 @@ lab-safety-system/
 
 ### 环境要求
 
-- Python >= 3.10
+- Python >= 3.11
 - Node.js >= 18
-- MySQL 数据库
+- MySQL 8+
+- GPU（可选，用于 YOLO 训练）
 
 ### 1. 克隆项目
 
@@ -119,38 +113,39 @@ cd lab-safety-system
 ### 2. 后端配置与启动
 
 ```bash
-# 创建虚拟环境（使用 uv 或 venv）
+# 创建虚拟环境
 uv venv
-# 或: python -m venv .venv
+# 或：python -m venv .venv
 
 # 激活虚拟环境
-# Windows:
-.venv\Scripts\activate
+# Windows PowerShell:
+.venv\Scripts\Activate.ps1
 # Linux/Mac:
-# source .venv/bin/activate
+source .venv/bin/activate
 
 # 安装依赖
 uv sync
-# 或: pip install -r backend/requirements.txt
+# 或：pip install -r requirements.txt
 
 # 配置环境变量
-# 编辑 backend/.env，设置以下参数：
-#   MYSQL_URL=mysql+pymysql://user:password@localhost:3306/lab_safety
-#   API_BASE_URL=https://api.siliconflow.cn/v1
+# 编辑 backend/.env：
+#   MYSQL_URL=mysql+pymysql://root:root@localhost:3306/lab_safety
+#   EMBEDDING_MODEL="BAAI/bge-large-zh-v1.5"  ← 必须使用此中文模型
+#   API_BASE_URL=https://dashscope.aliyuncs.com/compatible-mode/v1
 #   API_KEY=your_api_key_here
 
-# 创建 MySQL 数据库
+# 创建数据库
 mysql -u root -p -e "CREATE DATABASE lab_safety CHARACTER SET utf8mb4"
 
-# 构建知识库（可选）
+# 构建知识库（可选，首次运行需 ~5 分钟）
 cd backend
 python -c "from app.dataset_loader import DatasetLoader; loader = DatasetLoader(); loader.add_sample_data()"
 
-# 启动后端
+# 启动后端（~15 秒冷启动加载嵌入模型）
 cd backend
 ..\.venv\Scripts\python.exe main.py
-# 服务运行在 http://localhost:8001
-# API 文档: http://localhost:8001/docs
+# 服务地址：http://localhost:8001
+# Swagger 文档：http://localhost:8001/docs
 ```
 
 ### 3. 前端配置与启动
@@ -159,94 +154,83 @@ cd backend
 cd frontend
 npm install
 npm run dev
-# 或: npx vite --host 0.0.0.0 --port 5173
-# 开发服务器运行在 http://localhost:5173
-# API 请求自动代理到 http://localhost:8001
+# 开发服务器：http://localhost:5173
+# API 代理：/api/* → http://localhost:8001
 ```
 
 ### 4. 访问系统
 
-- 打开浏览器访问 http://localhost:5173
+- 浏览器打开 http://localhost:5173
 - 注册新用户或使用已有账号登录
-- 首个注册的用户自动成为管理员
+- 首个注册用户自动成为管理员
 - 开始使用安全问答、图像识别、检查管理等功能
 
-## 前端说明
+## 核心架构
 
-### 布局结构
+### RAG 检索流程
 
-- 左侧：白色侧边栏（导航 + 用户信息）
-- 右上：标题栏（当前页面名称 + 日期）
-- 右下：内容区（路由视图）
+```
+用户提问 → 分类 (闲聊/知识/紧急) → [安全类] → RAG 检索 top5 相关知识
+                              ↓                        ↓
+                         LLM 生成                     组装 Prompt
+                              ↓
+                         返回结果
+```
 
-### 路由模式
+### 关键设计决策
 
-前端使用 **Hash 模式**（URL 带 `#/`），无需服务端 SPA 回退配置。
-
-### 认证流程
-
-1. 登录后 JWT Token 存储在 localStorage 的 `lab_token` key 中
-2. 用户信息存储在 `lab_user` key 中
-3. Axios 请求拦截器自动附加 `Authorization: Bearer <token>` 头
-4. 刷新页面时 App.vue 自动从 localStorage 恢复登录状态
-
-### API 代理
-
-Vite 开发服务器将 `/api/*` 请求代理到 `http://localhost:8001`：
-- 前端请求: `/api/user/login` → Vite 代理 → `http://localhost:8001/api/user/login`
+1. **嵌入模型**：BAAI/bge-large-zh-v1.5（1024 维），禁用英文模型
+2. **流式输出**：SSE 协议 + split('\n') 解析，避免一次性阻塞
+3. **冷启动预热**：Embedding 模型在进程启动时加载，避免首次请求卡顿
+4. **Prompt 防格式化**：所有模板强制纯文本输出，禁止 Markdown 符号
 
 ## API 文档
 
-启动后端后，访问 http://localhost:8001/docs 查看 Swagger 交互式 API 文档。
+启动后端后，访问 http://localhost:8001/docs 查看 Swagger 交互式文档。
 
-### 主要 API 端点
+### 主要端点
 
 | 端点 | 方法 | 说明 | 认证 |
 |------|------|------|------|
-| `/api/qa/ask` | POST | 安全问答 | 否 |
-| `/api/qa/ask/stream` | POST | 流式安全问答 | 是 |
-| `/api/image/inspect` | POST | 图片安全隐患检测 | 否 |
-| `/api/inspections` | GET/POST | 检查记录列表/创建 | 否 |
-| `/api/inspections/{id}` | PUT/DELETE | 更新/删除检查记录 | 否 |
-| `/api/user/register` | POST | 用户注册 | 否 |
-| `/api/user/login` | POST | 用户登录 | 否 |
-| `/api/user/list` | GET | 用户列表（管理员） | 是 |
-| `/api/users` | GET/POST/PUT/DELETE | 用户管理（前端兼容） | 是 |
+| /api/qa/ask | POST | 非流式问答 | 否 |
+| /api/qa/ask/stream | POST | **流式问答** (SSE) | 否 |
+| /api/image/inspect | POST | 图片隐患检测 | 否 |
+| /api/inspections | GET/POST | 检查记录 CRUD | 是 |
+| /api/user/register | POST | 用户注册 | 否 |
+| /api/user/login | POST | 用户登录 | 否 |
+| /api/user/list | GET | 用户列表 | 管理员 |
 
-## 环境变量说明
+### 流式响应格式
 
-在 `backend/.env` 中配置：
+```
+HTTP/1.1 200 OK
+Content-Type: text/event-stream
 
-| 变量 | 说明 | 默认值 |
-|------|------|--------|
-| `MYSQL_URL` | MySQL 数据库连接 URL | `mysql+pymysql://root:root@localhost:3306/lab_safety` |
-| `API_BASE_URL` | LLM API 地址 | `https://dashscope.aliyuncs.com/compatible-mode/v1` |
-| `API_KEY` | LLM API 密钥 | （必填） |
-| `EMBEDDING_MODEL` | 向量嵌入模型 | `all-MiniLM-L6-v2` |
-| `CHROMA_PERSIST_DIR` | 向量数据库路径 | `../data/vector_db` |
-| `KNOWLEDGE_DIR` | 知识库文档路径 | `../data/knowledge` |
-| `YOLO_MODEL_PATH` | YOLO 模型路径 | `./models/yolov8n_custom.pt` |
-
-### 支持的 LLM 提供商
-
-- **阿里云 DashScope** (`https://dashscope.aliyuncs.com/compatible-mode/v1`) — 当前使用，模型: `qwen3.6-plus`
-- **SiliconFlow** (`https://api.siliconflow.cn/v1`) — 备用，模型: `Qwen/Qwen3-8B`
-- **OpenAI 兼容接口** — 设置对应 API 地址和密钥
+data: {"content": "你好呀！"}
+data: {"content": "很高兴见到你～"}
+data: {"content": "我是..."}
+```
 
 ## 常见问题
 
-### Q: 问答接口返回超时？
-A: 检查 `backend/.env` 中的 `API_BASE_URL` 和 `API_KEY` 是否正确配置，确保网络可以访问 API 服务。
+### Q: 问答超时？
+A: 检查 .env 中的 API_BASE_URL 和 API_KEY，确保网络可访问 DashScope/SiliconFlow。首次调用约 10 秒（含模型加载），后续响应 < 5 秒。
 
-### Q: 如何构建知识库？
-A: 将文档（txt/pdf/docx）放入 `data/knowledge/` 目录，然后运行：
+### Q: 嵌入模型怎么选？
+A: 必须使用 BAAI/bge-large-zh-v1.5（中文专用）。不要使用英文模型如 all-MiniLM-L6-v2，检索准确率会大幅下降。
+
+### Q: 如何构建/更新知识库？
+A: 将文档放入 data/knowledge/，然后：
 ```bash
 cd backend
-python -c "from app.dataset_loader import DatasetLoader; loader = DatasetLoader(); loader.load_huggingface_dataset('yujunzhou/LabSafety_Bench')"
+python -c "from app.dataset_loader import DatasetLoader; loader = DatasetLoader(); loader.build_vector_db()"
 ```
 
-### Q: 前端页面刷新后提示未登录？
-A: 这是正常的安全行为。如果已登录，系统会自动恢复登录状态（JWT Token 保存在 localStorage 的 `lab_token` 中）。
+### Q: 刷新页面提示未登录？
+A: 正常行为。JWT Token 保存在 localStorage[lab_token]，刷新后会自动恢复。如需清除登录状态，手动删除该 key。
+
+### Q: 流式输出偶尔卡顿？
+A: 正常现象。DashScope API 按 token 逐块返回，每 token 间隔 ~50-100ms。若需更流畅体验，可增大批量系数或更换更快的模型（如 qwen-turbo）。
 
 ## License
 
