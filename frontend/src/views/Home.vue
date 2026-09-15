@@ -212,7 +212,8 @@ const sendMessage = async () => {
     const response = await fetch('/api/qa/ask/stream', {
       method: 'POST',
       headers: {
-        'Content-Type': 'application/json'
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${localStorage.getItem('lab_token')}`
       },
       body: JSON.stringify({ 
         user_id: getUserId(),

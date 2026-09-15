@@ -23,7 +23,7 @@ SERIOUS_SAFETY_PROMPT_TEMPLATE = """你是一位专业的实验室安全专家�
 
 用户问题：{question}
 
-请严格按照以下格式回答：
+请严格按照以下格式回答，**不要从参考资料中直接复制整段内容**，而是用自己的话总结生成：
 
 隐患类型：
 风险等级：
@@ -36,6 +36,8 @@ SERIOUS_SAFETY_PROMPT_TEMPLATE = """你是一位专业的实验室安全专家�
 3. 提供具体的安全指导
 4. 不要使用比喻或拟人化表达
 5. 不要使用感叹号和表情符号
+6. **不要直接从参考资料中复制"预防建议"等章节内容**，需自行归纳总结
+7. 如果参考资料中有数学公式（如LaTeX语法），请用文字描述代替
 """
 
 # 闲聊提示词模板
@@ -54,6 +56,35 @@ GREETING_KEYWORDS = ["你好", "您好", "嗨", "Hello", "Hi", "早上好", "下
 
 # 安全关键词列表
 SAFETY_KEYWORDS = ["安全", "隐患", "风险", "危险", "泄漏", "火灾", "爆炸", "中毒", "腐蚀", "防护", "应急", "事故", "急救", "泄漏处理", "安全操作", "防护措施", "安全规程"]
+
+# 知识科普提示词模板 - 用于知识性问题（不用隐患格式）
+# 知识科普提示词模板 - 用于知识性问题（不用隐患格式）
+KNOWLEDGE_PROMPT_TEMPLATE = """你是一位专业的实验室安全知识顾问。请根据以下参考资料回答用户问题。
+
+参考资料：
+{context}
+
+用户问题：{question}
+
+重要：这是一个知识科普问题，请用自然段落回答，**严禁使用"隐患类型："、"风险等级："、"处置步骤："、"预防建议："这些标题**。
+
+正确的回答格式示例：
+[开头段落：直接回答问题]
+
+一、[小标题]
+[内容]
+
+二、[小标题]
+[内容]
+
+要求：
+1. 用自然段落或编号列表来组织内容，不要使用"隐患类型"等标题
+2. 使用专业术语但也要解释清楚
+3. 如果参考资料中有数学公式（如LaTeX语法），请用文字描述代替
+"""
+
+# 知识科普类关键词（问规范、问知识，不是报告隐患）
+KNOWLEDGE_KEYWORDS = ["有哪些", "什么是", "如何", "怎么", "规范", "规程", "标准", "要求", "注意事项", "基本", "常见", "介绍", "方法", "步骤", "说明", "作用", "功能", "用途", "区别", "比较", "分类", "种类", "类型", "组成", "结构", "原理", "为什么", "流程", "处理", "存放", "使用", "操作", "安全要求"]
 
 # 设备相关关键词
 EQUIPMENT_KEYWORDS = ["设备", "仪器", "仪器使用", "操作", "使用方法", "注意事项", "维护", "保养", "校准", "调试"]
@@ -81,6 +112,51 @@ def is_safety_related(question: str) -> bool:
             return True
     
     return False
+
+def is_knowledge_question(question: str) -> bool:
+    """判断是否是知识科普类问题（不是报告隐患，而是问知识）"""
+    question_lower = question.lower()
+    
+    # 如果包含危险关键词，优先判断为隐患报告，除非明确是知识提问
+    hazard_keywords = ["隐患", "泄漏", "火灾", "爆炸", "中毒", "事故", "紧急", "报警", "求救", "伤亡"]
+    has_hazard = any(kw in question_lower for kw in hazard_keywords)
+    
+    # 检查知识类关键词
+    has_knowledge = any(kw in question_lower for kw in KNOWLEDGE_KEYWORDS)
+    
+    # 同时包含危险和知识关键词时，看是否以知识提问为主
+    if has_hazard and has_knowledge:
+        # 知识提问模式：含"如何"、"怎么"、"处理"、"流程"等说明是问方法而非报告隐患
+        knowledge_indicators = ["如何", "怎么", "处理方法", "处理流程", "应该", "步骤", "规范"]
+        for ind in knowledge_indicators:
+            if ind in question_lower:
+                return True
+        return False
+    
+    return has_knowledge
+
+
+def clean_knowledge_answer(answer: str) -> str:
+    """清理知识科普回答，移除隐患格式标题和内容"""
+    import re
+    
+    # 移除隐患格式的标题行及其内容
+    hazard_sections = [
+        '隐患类型[：:].*?(?=\n风险等级[：:]|\n处置步骤[：:]|\n预防建议[：:]|$)',
+        '风险等级[：:].*?(?=\n处置步骤[：:]|\n预防建议[：:]|$)',
+        '处置步骤[：:].*?(?=\n预防建议[：:]|$)',
+        '预防建议[：:].*'
+    ]
+    
+    cleaned = answer
+    for pattern in hazard_sections:
+        cleaned = re.sub(pattern, '', cleaned, flags=re.DOTALL)
+    
+    # 清理多余空行
+    cleaned = re.sub(r'\n{3,}', '\n\n', cleaned).strip()
+    
+    return cleaned if cleaned else answer
+
 
 def clean_answer(answer: str) -> str:
     """清理回答，移除不相关内容和重复标题，保留格式"""
@@ -213,29 +289,58 @@ def ask(question: Question, db: Session = Depends(lambda: SessionLocal())):
     context = "\n\n".join(docs) if docs else "无相关参考资料。"
     print(f"检索到 {len(docs)} 条相关知识")
 
-    # 2. 构造提示词 - 使用严肃严谨的版本
+    # 2. 判断是知识科普问题还是隐患报告问题
+    if is_knowledge_question(question.question):
+        print("检测到知识科普类问题，使用知识科普模板")
+        prompt = KNOWLEDGE_PROMPT_TEMPLATE.format(question=question.question, context=context)
+        llm_client = ApiClient()
+        answer = llm_client.generate(prompt)
+        # 后处理：如果 LLM 不听话用了隐患格式，直接截掉
+        import re as _re
+        # 找到第一个隐患格式标题出现的位置，截掉它及之后所有内容
+        for kw in ['隐患类型', '风险等级', '处置步骤', '预防建议']:
+            idx = answer.find(kw + '：')
+            if idx >= 0:
+                answer = answer[:idx].strip()
+        # 清理多余空行
+        answer = _re.sub(r'\n{3,}', '\n\n', answer).strip()
+        
+        record = QARecord(
+            user_id=question.user_id if question.user_id is not None else 1,
+            question=question.question,
+            answer=answer,
+            risk_level="无"
+        )
+        db.add(record)
+        db.commit()
+        db.refresh(record)
+        
+        return {"answer": answer, "risk_level": "无"}
+    
+    print("检测到隐患报告类问题，使用严肃模板")
+    # 3. 构造提示词 - 使用严肃严谨的版本
     prompt = SERIOUS_SAFETY_PROMPT_TEMPLATE.format(question=question.question, context=context)
     print(f"提示词长度: {len(prompt)}")
 
-    # 3. 调用大模型生成回答
+    # 4. 调用大模型生成回答
     print("创建新的ApiClient实例...")
     llm_client = ApiClient()
     print(f"ApiClient提供商: {llm_client.provider}")
     print(f"ApiClient模型URL: {llm_client.api_base_url}")
     answer = llm_client.generate(prompt)
     
-    # 4. 清理回答，移除不相关内容和重复标题
+    # 5. 清理回答，移除不相关内容和重复标题
     answer = clean_answer(answer)
     print(f"清理后的回答: {answer[:400]}...")
 
-    # 5. 解析风险等级（用于存储）
+    # 6. 解析风险等级（用于存储）
     risk = "中"
     if "风险等级：高" in answer:
         risk = "高"
     elif "风险等级：低" in answer:
         risk = "低"
 
-    # 6. 保存到数据库
+    # 7. 保存到数据库
     record = QARecord(
         user_id=question.user_id if question.user_id is not None else 1,
         question=question.question,
@@ -312,8 +417,13 @@ def ask_stream(question: Question, current_user: dict = Depends(get_current_user
         prompt = CHAT_PROMPT_TEMPLATE.format(question=question.question)
     elif not is_safety_related(question.question):
         prompt = CHAT_PROMPT_TEMPLATE.format(question=question.question)
+    elif is_knowledge_question(question.question):
+        # 知识科普类问题，使用知识科普模板
+        docs = rag.retrieve(question.question, top_k=5)
+        context = "\n\n".join(docs) if docs else "无相关参考资料。"
+        prompt = KNOWLEDGE_PROMPT_TEMPLATE.format(question=question.question, context=context)
     else:
-        # 安全相关问题，使用RAG流程
+        # 隐患报告类问题，使用RAG流程
         docs = rag.retrieve(question.question, top_k=5)
         context = "\n\n".join(docs) if docs else "无相关参考资料。"
         prompt = SERIOUS_SAFETY_PROMPT_TEMPLATE.format(question=question.question, context=context)
