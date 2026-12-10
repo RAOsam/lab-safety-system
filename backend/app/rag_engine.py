@@ -1,4 +1,5 @@
 import os
+import time
 os.environ["HF_ENDPOINT"] = "https://hf-mirror.com"
 os.environ["HUGGINGFACE_HUB_CACHE"] = "./.cache/huggingface"
 
@@ -42,13 +43,19 @@ class RAGEngine:
         if not self.collection:
             return []
 
+        t0 = time.perf_counter()
         try:
             embedding = self.embedding_fn([query])[0]
+            t_embed = time.perf_counter()
+
             results = self.collection.query(
                 query_embeddings=[embedding],
                 n_results=top_k
             )
             documents = results['documents'][0] if results['documents'] else []
+            t_query = time.perf_counter()
+            print(f"[timing] rag.retrieve embed={t_embed - t0:.2f}s "
+                  f"query={t_query - t_embed:.2f}s hits={len(documents)}")
             return documents
         except Exception as e:
             print(f"检索失败: {e}")

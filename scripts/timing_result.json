@@ -1,0 +1,26 @@
+[
+  {
+    "mode": "sync",
+    "question": "如何正确使用灭火器？",
+    "ttfb": null,
+    "total": 45.7,
+    "chars": 1018,
+    "risk": "无"
+  },
+  {
+    "mode": "stream",
+    "question": "如何正确使用灭火器？",
+    "ttfb": 30.59,
+    "total": 37.92,
+    "chars": 733,
+    "frames": 132
+  },
+  {
+    "mode": "stream",
+    "question": "发生化学品泄漏应该如何处理？",
+    "ttfb": 50.76,
+    "total": 60.79,
+    "chars": 1078,
+    "frames": 153
+  }
+]

@@ -11,6 +11,7 @@ from ..classifier import is_greeting, is_knowledge_question, is_safety_related
 from ..sse import format_sse
 from anyio import to_thread
 import asyncio
+import time
 
 router = APIRouter(prefix="/api/qa", tags=["问答"])
 
@@ -368,8 +369,12 @@ async def _stream_and_persist(prompt: str, record_id, risk_hint=None):
     """边转发上游增量，边攒完整答案；流结束（含中途断开）时回写数据库。"""
     client = ApiClient()
     parts = []
+    started = time.perf_counter()
+    first_at = None
     try:
         async for chunk in client.generate_stream(prompt):
+            if first_at is None:
+                first_at = time.perf_counter()
             parts.append(chunk)
             yield format_sse({"content": chunk})
     except Exception as e:
@@ -377,6 +382,10 @@ async def _stream_and_persist(prompt: str, record_id, risk_hint=None):
         yield format_sse({"content": "抱歉，服务暂时不可用。"})
     finally:
         _schedule_writeback(record_id, "".join(parts), risk_hint)
+        now = time.perf_counter()
+        ttfb = (first_at - started) if first_at else -1.0
+        print(f"[timing] stream.forward ttfb={ttfb:.2f}s "
+              f"total={now - started:.2f}s chars={len(''.join(parts))}")
 
 
 @router.post("/ask/stream")

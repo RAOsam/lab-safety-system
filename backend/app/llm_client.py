@@ -1,4 +1,5 @@
 import json
+import time
 import traceback
 
 import httpx
@@ -69,12 +70,16 @@ class ApiClient:
         }
 
         try:
+            t0 = time.perf_counter()
             response = requests.post(
                 f"{self.api_base_url}/chat/completions",
                 headers=headers,
                 data=json.dumps(data),
                 timeout=120
             )
+            elapsed = time.perf_counter() - t0
+            print(f"[timing] llm.generate model={model_name} http={elapsed:.2f}s "
+                  f"max_tokens={max_new_tokens}")
 
             response.raise_for_status()
             result = response.json()
@@ -106,22 +111,35 @@ class ApiClient:
         }
 
         timeout = httpx.Timeout(120.0, connect=10.0)
-        async with httpx.AsyncClient(timeout=timeout) as client:
-            async with client.stream(
-                "POST",
-                f"{self.api_base_url}/chat/completions",
-                headers=self._auth_headers(),
-                json=payload,
-            ) as response:
-                if response.status_code >= 400:
-                    body = (await response.aread())[:200]
-                    raise RuntimeError(
-                        f"上游流式接口返回 HTTP {response.status_code}: {body!r}"
-                    )
+        started = time.perf_counter()
+        first_at = None
+        chunks = 0
+        try:
+            async with httpx.AsyncClient(timeout=timeout) as client:
+                async with client.stream(
+                    "POST",
+                    f"{self.api_base_url}/chat/completions",
+                    headers=self._auth_headers(),
+                    json=payload,
+                ) as response:
+                    if response.status_code >= 400:
+                        body = (await response.aread())[:200]
+                        raise RuntimeError(
+                            f"上游流式接口返回 HTTP {response.status_code}: {body!r}"
+                        )
 
-                async for raw_line in response.aiter_lines():
-                    chunk = parse_stream_line(raw_line)
-                    if chunk is STREAM_DONE:
-                        break
-                    if chunk:
-                        yield chunk
+                    async for raw_line in response.aiter_lines():
+                        chunk = parse_stream_line(raw_line)
+                        if chunk is STREAM_DONE:
+                            break
+                        if chunk:
+                            if first_at is None:
+                                first_at = time.perf_counter()
+                            chunks += 1
+                            yield chunk
+        finally:
+            # 只打日志、不 await，所以在 GeneratorExit 下也是安全的
+            now = time.perf_counter()
+            ttfb = (first_at - started) if first_at else -1.0
+            print(f"[timing] llm.generate_stream ttfb={ttfb:.2f}s "
+                  f"total={now - started:.2f}s chunks={chunks}")
