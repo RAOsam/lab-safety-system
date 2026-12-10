@@ -1,16 +1,29 @@
-import requests
 import json
 import traceback
+
+import httpx
+import requests
+
 from .config import API_BASE_URL, API_KEY
+from .sse import STREAM_DONE, parse_stream_line
+
+DEFAULT_MAX_NEW_TOKENS = 4096
+
 
 class ApiClient:
+    """LLM 调用客户端。
+
+    流式与非流式**必须**共用这里：模型名、base_url、鉴权头只有一处真源。
+    历史上流式走的是 qa.py 里另拼的一套 requests 调用，改配置要改两个地方。
+    """
+
     def __init__(self):
         print("使用 API 调用模式")
         self.api_base_url = API_BASE_URL
         self.api_key = API_KEY
         print(f"API基础URL: {self.api_base_url}")
         print(f"API密钥状态: {'已配置' if self.api_key else '未配置'}")
-        
+
         # 检测API提供商
         if "dashscope" in self.api_base_url:
             self.provider = "aliyun"
@@ -34,13 +47,15 @@ class ApiClient:
             # Default fallback to qwen-plus which has long context
             return "qwen3.6-plus"
 
-    def generate(self, prompt: str, max_new_tokens=4096):
-        headers = {
-            "Content-Type": "application/json",
-        }
-        
+    def _auth_headers(self):
+        """鉴权头。流式/非流式共用，避免两边各拼一套。"""
+        headers = {"Content-Type": "application/json"}
         if self.api_key:
             headers["Authorization"] = f"Bearer {self.api_key}"
+        return headers
+
+    def generate(self, prompt: str, max_new_tokens=DEFAULT_MAX_NEW_TOKENS):
+        headers = self._auth_headers()
         model_name = self._get_model_name()
 
         data = {
@@ -60,13 +75,53 @@ class ApiClient:
                 data=json.dumps(data),
                 timeout=120
             )
-            
+
             response.raise_for_status()
             result = response.json()
             return result.get("choices", [{}])[0].get("message", {}).get("content", "").strip()
-            
+
         except requests.exceptions.HTTPError as e:
             return f"API调用失败: HTTP {response.status_code} - {response.text[:200]}"
         except Exception as e:
             traceback.print_exc()
             return "抱歉，当前服务暂时不可用，请稍后重试。"
+
+    async def generate_stream(self, prompt: str, max_new_tokens=DEFAULT_MAX_NEW_TOKENS):
+        """流式生成，异步。
+
+        必须以 `async for` 消费；每次 yield 一段正文增量（str，不含 SSE 包装）。
+
+        为什么是 async 而不是普通 generator：
+        同步 generator 被 StreamingResponse 包起来后会掉进 FastAPI 的线程池，
+        uvicorn 默认线程池只有 40 个槽，几个并发流式请求就能把它耗干，
+        连带把普通接口一起堵死。跑在事件循环上才是它该待的地方。
+        """
+        payload = {
+            "model": self._get_model_name(),
+            "messages": [{"role": "user", "content": prompt}],
+            "max_tokens": max_new_tokens,
+            "temperature": 0.7,
+            "top_p": 0.9,
+            "stream": True,
+        }
+
+        timeout = httpx.Timeout(120.0, connect=10.0)
+        async with httpx.AsyncClient(timeout=timeout) as client:
+            async with client.stream(
+                "POST",
+                f"{self.api_base_url}/chat/completions",
+                headers=self._auth_headers(),
+                json=payload,
+            ) as response:
+                if response.status_code >= 400:
+                    body = (await response.aread())[:200]
+                    raise RuntimeError(
+                        f"上游流式接口返回 HTTP {response.status_code}: {body!r}"
+                    )
+
+                async for raw_line in response.aiter_lines():
+                    chunk = parse_stream_line(raw_line)
+                    if chunk is STREAM_DONE:
+                        break
+                    if chunk:
+                        yield chunk

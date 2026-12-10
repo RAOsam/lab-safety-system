@@ -7,7 +7,10 @@ from ..models import QARecord
 from ..rag_engine import rag
 from ..llm_client import ApiClient
 from ..auth import get_current_user
-import json
+from ..classifier import is_greeting, is_knowledge_question, is_safety_related
+from ..sse import format_sse
+from anyio import to_thread
+import asyncio
 
 router = APIRouter(prefix="/api/qa", tags=["问答"])
 
@@ -51,11 +54,8 @@ CHAT_PROMPT_TEMPLATE = """你是一位友好的实验室安全助手。用户现
 预防建议：xxx
 """
 
-# 优化的关键词检测
-GREETING_KEYWORDS = ["你好", "您好", "嗨", "Hello", "Hi", "早上好", "下午好", "晚上好", "拜拜", "再见", "谢谢", "感谢", "你是谁", "介绍一下"]
-
-# 安全关键词列表
-SAFETY_KEYWORDS = ["安全", "隐患", "风险", "危险", "泄漏", "火灾", "爆炸", "中毒", "腐蚀", "防护", "应急", "事故", "急救", "泄漏处理", "安全操作", "防护措施", "安全规程"]
+# 问题分类（is_greeting / is_safety_related / is_knowledge_question）已抽到
+# app/classifier.py，它不依赖模型加载，可以秒级单测。
 
 # 知识科普提示词模板 - 用于知识性问题（不用隐患格式）
 # 知识科普提示词模板 - 用于知识性问题（不用隐患格式）
@@ -82,59 +82,6 @@ KNOWLEDGE_PROMPT_TEMPLATE = """你是一位专业的实验室安全知识顾问�
 2. 使用专业术语但也要解释清楚
 3. 如果参考资料中有数学公式（如LaTeX语法），请用文字描述代替
 """
-
-# 知识科普类关键词（问规范、问知识，不是报告隐患）
-KNOWLEDGE_KEYWORDS = ["有哪些", "什么是", "如何", "怎么", "规范", "规程", "标准", "要求", "注意事项", "基本", "常见", "介绍", "方法", "步骤", "说明", "作用", "功能", "用途", "区别", "比较", "分类", "种类", "类型", "组成", "结构", "原理", "为什么", "流程", "处理", "存放", "使用", "操作", "安全要求"]
-
-# 设备相关关键词
-EQUIPMENT_KEYWORDS = ["设备", "仪器", "仪器使用", "操作", "使用方法", "注意事项", "维护", "保养", "校准", "调试"]
-
-def is_greeting(question: str) -> bool:
-    """判断是否是打招呼或闲聊"""
-    question_lower = question.lower().strip()
-    for keyword in GREETING_KEYWORDS:
-        if keyword.lower() in question_lower:
-            return True
-    return False
-
-def is_safety_related(question: str) -> bool:
-    """判断是否与实验室安全相关"""
-    question_lower = question.lower()
-    
-    # 如果包含明显的危险词汇，认为是安全问题
-    for keyword in SAFETY_KEYWORDS:
-        if keyword in question_lower:
-            return True
-    
-    # 如果包含设备操作相关词汇，也认为是安全问题
-    for keyword in EQUIPMENT_KEYWORDS:
-        if keyword in question_lower:
-            return True
-    
-    return False
-
-def is_knowledge_question(question: str) -> bool:
-    """判断是否是知识科普类问题（不是报告隐患，而是问知识）"""
-    question_lower = question.lower()
-    
-    # 如果包含危险关键词，优先判断为隐患报告，除非明确是知识提问
-    hazard_keywords = ["隐患", "泄漏", "火灾", "爆炸", "中毒", "事故", "紧急", "报警", "求救", "伤亡"]
-    has_hazard = any(kw in question_lower for kw in hazard_keywords)
-    
-    # 检查知识类关键词
-    has_knowledge = any(kw in question_lower for kw in KNOWLEDGE_KEYWORDS)
-    
-    # 同时包含危险和知识关键词时，看是否以知识提问为主
-    if has_hazard and has_knowledge:
-        # 知识提问模式：含"如何"、"怎么"、"处理"、"流程"等说明是问方法而非报告隐患
-        knowledge_indicators = ["如何", "怎么", "处理方法", "处理流程", "应该", "步骤", "规范"]
-        for ind in knowledge_indicators:
-            if ind in question_lower:
-                return True
-        return False
-    
-    return has_knowledge
-
 
 def clean_knowledge_answer(answer: str) -> str:
     """清理知识科普回答，移除隐患格式标题和内容"""
@@ -353,72 +300,98 @@ def ask(question: Question, db: Session = Depends(lambda: SessionLocal())):
 
     return {"answer": answer, "risk_level": risk}
 
-def generate_stream_response(prompt: str):
-    """生成流式响应（使用 ApiClient 的配置）"""
+# ---------------------------------------------------------------------------
+# 流式问答
+# ---------------------------------------------------------------------------
+
+def _infer_risk_level(answer: str) -> str:
+    """从答案正文里抠风险等级，抠不到就默认「中」。"""
+    if not answer:
+        return "待分析"
+    if "风险等级：高" in answer:
+        return "高"
+    if "风险等级：低" in answer:
+        return "低"
+    return "中"
+
+
+def _persist_stream_answer(record_id, answer: str, risk_hint=None) -> None:
+    """把流式拼完的完整答案写回 qa_records。
+
+    历史 bug：流式接口建完记录就 return，答案是空串，于是库里所有流式问答
+    答案都是空的。这里用独立的 session 回写——请求那个 session 在流还没结束
+    时就已经出了作用域。
+    """
+    if record_id is None:
+        return
+    db = SessionLocal()
     try:
-        import requests
-        from ..config import API_BASE_URL, API_KEY
-        from ..llm_client import ApiClient
-        
-        # 使用 ApiClient 获取配置的模型名
-        client = ApiClient()
-        model_name = client._get_model_name()
-        
-        headers = {
-            "Content-Type": "application/json",
-            "Authorization": f"Bearer {API_KEY}"
-        }
-        
-        data = {
-            "model": model_name,
-            "messages": [{"role": "user", "content": prompt}],
-            "max_tokens": 512,
-            "temperature": 0.7,
-            "top_p": 0.9,
-            "stream": True
-        }
-        
-        response = requests.post(
-            f"{API_BASE_URL}/chat/completions",
-            headers=headers,
-            json=data,
-            stream=True,
-            timeout=120
-        )
-        
-        for line in response.iter_lines():
-            if line:
-                line = line.decode('utf-8')
-                if line.startswith('data: '):
-                    data_str = line[6:]
-                    if data_str == '[DONE]':
-                        break
-                    try:
-                        chunk = json.loads(data_str)
-                        if 'choices' in chunk and len(chunk['choices']) > 0:
-                            delta = chunk['choices'][0].get('delta', {})
-                            content = delta.get('content', '')
-                            if content:
-                                yield f"data: {json.dumps({'content': content}, ensure_ascii=False)}\n\n"
-                    except json.JSONDecodeError:
-                        continue
-                        
+        record = db.get(QARecord, record_id)
+        if record is None:
+            return
+        record.answer = answer or "(流式输出为空)"
+        record.risk_level = risk_hint or _infer_risk_level(answer)
+        db.commit()
+    except Exception as e:  # 回写失败不该把已经吐出去的回答变成 500
+        print(f"[stream] 回写答案失败 record_id={record_id}: {e}")
+        db.rollback()
+    finally:
+        db.close()
+
+
+# 持有后台回写任务的引用，防止被 GC 提前回收
+_STREAM_WRITEBACK_TASKS = set()
+
+
+def _schedule_writeback(record_id, answer: str, risk_hint=None) -> None:
+    """把回写扔到后台线程，不阻塞事件循环。
+
+    为什么不在 finally 里 await：客户端中途断开时 Starlette 会对生成器抛
+    GeneratorExit，此时在 finally 里 await 会触发
+    "async generator ignored GeneratorExit"。所以只建任务、不等待。
+    """
+    try:
+        loop = asyncio.get_running_loop()
+    except RuntimeError:
+        # 没有事件循环（比如被同步代码直接调用），就地同步写
+        _persist_stream_answer(record_id, answer, risk_hint)
+        return
+
+    task = loop.create_task(
+        to_thread.run_sync(_persist_stream_answer, record_id, answer, risk_hint)
+    )
+    _STREAM_WRITEBACK_TASKS.add(task)
+    task.add_done_callback(_STREAM_WRITEBACK_TASKS.discard)
+
+
+async def _stream_and_persist(prompt: str, record_id, risk_hint=None):
+    """边转发上游增量，边攒完整答案；流结束（含中途断开）时回写数据库。"""
+    client = ApiClient()
+    parts = []
+    try:
+        async for chunk in client.generate_stream(prompt):
+            parts.append(chunk)
+            yield format_sse({"content": chunk})
     except Exception as e:
         print(f"流式响应生成失败: {e}")
-        yield f"data: {json.dumps({'content': '抱歉，服务暂时不可用。'}, ensure_ascii=False)}\n\n"
+        yield format_sse({"content": "抱歉，服务暂时不可用。"})
+    finally:
+        _schedule_writeback(record_id, "".join(parts), risk_hint)
+
 
 @router.post("/ask/stream")
 def ask_stream(question: Question, current_user: dict = Depends(get_current_user), db: Session = Depends(lambda: SessionLocal())):
-    """流式问答接口"""
+    """流式问答接口（SSE）。
+
+    保持同步 def：建记录这段阻塞 DB 交给 FastAPI 线程池；
+    流本身由 async 生成器在事件循环上跑。
+    """
     print(f"收到流式问答请求: {question.question}")
-    
-    # 判断是否是打招呼或闲聊
-    if is_greeting(question.question):
-        prompt = CHAT_PROMPT_TEMPLATE.format(question=question.question)
-    elif not is_safety_related(question.question):
+
+    risk_hint = "无"  # 闲聊/知识题没有风险等级
+    if is_greeting(question.question) or not is_safety_related(question.question):
         prompt = CHAT_PROMPT_TEMPLATE.format(question=question.question)
     elif is_knowledge_question(question.question):
-        # 知识科普类问题，使用知识科普模板
         docs = rag.retrieve(question.question, top_k=5)
         context = "\n\n".join(docs) if docs else "无相关参考资料。"
         prompt = KNOWLEDGE_PROMPT_TEMPLATE.format(question=question.question, context=context)
@@ -427,8 +400,9 @@ def ask_stream(question: Question, current_user: dict = Depends(get_current_user
         docs = rag.retrieve(question.question, top_k=5)
         context = "\n\n".join(docs) if docs else "无相关参考资料。"
         prompt = SERIOUS_SAFETY_PROMPT_TEMPLATE.format(question=question.question, context=context)
-    
-    # 保存问答记录（空答案，后续会更新）
+        risk_hint = None  # 从答案正文里抠
+
+    # 先落一条空答案记录，拿到 id，流结束后按 id 回填
     record = QARecord(
         user_id=current_user["user_id"],
         question=question.question,
@@ -438,10 +412,9 @@ def ask_stream(question: Question, current_user: dict = Depends(get_current_user
     db.add(record)
     db.commit()
     db.refresh(record)
-    
-    # 返回流式响应
+
     return StreamingResponse(
-        generate_stream_response(prompt),
+        _stream_and_persist(prompt, record.id, risk_hint),
         media_type="text/event-stream",
         headers={
             "Cache-Control": "no-cache",

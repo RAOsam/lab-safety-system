@@ -22,7 +22,21 @@ dependencies = [
     "numpy<2.0",
     "pyjwt==2.8.0",
     "passlib[bcrypt]==1.7.4",
+    "httpx>=0.27.0",
+    "requests>=2.31.0",
 ]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0"]
 
 [project.scripts]
 run = "backend.run:main"
+
+[tool.pytest.ini_options]
+# 不加 testpaths 的话，pytest 会从仓库根目录开始啃 data/ 里 656 张图和
+# dataset/runs，光收集就要 50 秒；限定到 tests 之后是 2.5 秒。
+testpaths = ["tests"]
+norecursedirs = [
+    ".git", ".venv", ".idea", ".cache",
+    "backend", "data", "dataset", "frontend", "models", "scripts",
+]

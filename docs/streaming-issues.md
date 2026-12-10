@@ -109,3 +109,43 @@ def generate_stream_response(prompt: str):
 ```
 
 **问题：** 函数内部 import 是运行时加载，每次调用都解析一遍，不如文件顶部 `import`。
+
+---
+
+# 修复记录（2026-12-11）
+
+五项全部修复。核心改动：流式不再自己拼 HTTP，统一走 `ApiClient.generate_stream()`。
+
+| # | 原问题 | 现在怎么改的 | 怎么验的 |
+|---|---|---|---|
+| 1 | 同步 generator 落到线程池 | `llm_client.ApiClient.generate_stream()` 是 `async def` + `yield`；`qa._stream_and_persist()` 也是 async generator | `tests/test_stream_pipeline.py::test_async_generator_is_used_not_threadpool_generator`、`tests/test_llm_client.py::test_generate_stream_is_async_generator` |
+| 2 | 绕过客户端、配置分散 | `qa.py` 里那套手拼 headers/data/requests 全删；鉴权头收敛到 `ApiClient._auth_headers()`，流式非流式共用 | `tests/test_llm_client.py::test_auth_headers_are_shared` |
+| 3 | `max_tokens=512` 截断 | 统一取 `DEFAULT_MAX_NEW_TOKENS = 4096` | `tests/test_llm_client.py::test_stream_and_non_stream_take_the_same_max_tokens` |
+| 4 | 流式答案不落库 | 建记录拿到 id，流结束（含中途断开）用独立 session 按 id 回填；回写走 `to_thread`，不占事件循环 | `tests/test_stream_writeback.py`（4 条）、`tests/test_stream_pipeline.py`（2 条） |
+| 5 | 函数内运行时 `import requests` | 顶部 import；`requests` 只留在非流式的 `generate()` 里，并已声明进 `pyproject.toml` / `requirements.txt` | `python -m compileall backend/app` → EXIT=0 |
+
+## 两个实现上的坑，记下来免得重踩
+
+**坑 1：不能在 `finally` 里 `await`。**
+客户端中途断开时 Starlette 会对生成器抛 `GeneratorExit`，此时在 `finally` 里
+`await` 会触发 `async generator ignored GeneratorExit`。所以回写改成
+`_schedule_writeback()`：只建 task、不等待，模块级 set 持有引用防 GC。
+
+**坑 2：`ask_stream` 保持同步 `def`。**
+改成 `async def` 会把建记录那段阻塞 DB 挪到事件循环上，属于反向优化。
+同步 `def` + 内部 async generator，是这里的正确组合。
+
+## 顺带修的一个分类 bug
+
+`如何正确使用灭火器？` 原来 `is_safety_related()` 返回 `False`（`SAFETY_KEYWORDS`
+里没有"灭火器"），问题被甩进 `CHAT_PROMPT_TEMPLATE`，LLM 自由发挥套了隐患格式，
+于是 `scripts/test_result.json` 第 3 条记成 `is_hazard: true`。
+`app/classifier.py` 补了 `灭火器 / 消防 / 气瓶 / 试剂` 四个词。
+回归用例：`tests/test_classifier.py::test_fire_extinguisher_counts_as_safety_related`。
+
+## 还没做的
+
+- 性能没动。`test_result.json` 实测 39.8~54.7 秒（平均 47.8s），属于 LLM 出字速度问题，
+  流式只改善"体感首字延迟"，不改变总时长。下一步应先加分段计时（检索 / 首字 / 总时长），
+  量完再优化，别猜。
+- README 里"首字延迟 < 0.5 秒""后续响应 < 5 秒"两句与实测不符，待 P3 一并修正。
