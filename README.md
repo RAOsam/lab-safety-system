@@ -7,14 +7,15 @@
 ### 📝 智能问答
 - 基于 RAG（检索增强生成）的实验室安全知识问答
 - 本地知识库向量检索 + LLM 生成回答（~900 条安全知识库，覆盖 19 个分类）
-- 流式输出：打字机效果，首字延迟 < 0.5 秒（/api/qa/ask/stream）
+- 流式输出：SSE 逐字下发（`/api/qa/ask/stream`）。**实测首字 30.6s / 50.8s，见下方「已知限制」**
 - 自动识别闲聊/知识/紧急问题，动态切换回答模板
 - **纯文本输出**：禁止 Markdown 符号，直接显示可读内容
 
 ### 🔍 图像隐患识别
 - 上传实验室照片，YOLOv8 自动检测物体
 - LLM 分析检测结果，推断潜在安全隐患
-- 支持 4 类自定义训练目标：气瓶、插板/排插、灭火器、化学品容器
+- 当前线上模型：YOLOv8n **COCO 预训练 80 类**
+- 4 类自定义检测（气瓶 / 插板 / 灭火器 / 化学品容器）**仍在补标注**：656 张原始图中已标 17 张，训练产物 mAP50 = 0，未上线。见「已知限制」
 
 ### 📋 安全检查管理
 - 创建和跟踪安全检查记录
@@ -36,7 +37,7 @@
 | **向量数据库** | ChromaDB (PersistentClient) |
 | **嵌入模型** | Sentence-BERT BAAI/bge-large-zh-v1.5 (1024 维，中文优化) |
 | **大语言模型** | 阿里云 DashScope qwen3.6-plus / SiliconFlow / OpenAI 兼容接口 |
-| **视觉检测** | YOLOv8n + 自定义训练模型 (4 类) |
+| **视觉检测** | YOLOv8n (COCO 80 类预训练)；4 类自定义训练未达标，未上线 |
 | **前端框架** | Vue 3 (Composition API) + Element Plus + Tailwind CSS |
 | **构建工具** | Vite 4.5 |
 | **路由模式** | Hash 模式 (createWebHashHistory) |
@@ -128,11 +129,18 @@ uv sync
 # 或：pip install -r requirements.txt
 
 # 配置环境变量
-# 编辑 backend/.env：
+# 编辑 backend/.env（模板见 backend/.env.example）：
 #   MYSQL_URL=mysql+pymysql://root:root@localhost:3306/lab_safety
 #   EMBEDDING_MODEL="BAAI/bge-large-zh-v1.5"  ← 必须使用此中文模型
+#   YOLO_MODEL_PATH="./models/yolov8n.pt"     ← 默认就是 COCO，别指向 _custom
 #   API_BASE_URL=https://dashscope.aliyuncs.com/compatible-mode/v1
 #   API_KEY=your_api_key_here
+
+# 模型文件不进 git（.gitignore 忽略 *.pt），首次运行需自行准备：
+#   backend/models/yolov8n.pt          ← COCO 80 类，配置默认走这个
+#   backend/models/yolov8n_custom.pt   ← 4 类实验权重（mAP50=0，勿用于生产）
+# 下载 COCO 权重：
+#   python -c "from ultralytics import YOLO; YOLO('yolov8n.pt')"
 
 # 创建数据库
 mysql -u root -p -e "CREATE DATABASE lab_safety CHARACTER SET utf8mb4"
@@ -214,7 +222,9 @@ data: {"content": "我是..."}
 ## 常见问题
 
 ### Q: 问答超时？
-A: 检查 .env 中的 API_BASE_URL 和 API_KEY，确保网络可访问 DashScope/SiliconFlow。首次调用约 10 秒（含模型加载），后续响应 < 5 秒。
+A: 检查 .env 中的 API_BASE_URL 和 API_KEY，确保网络可访问 DashScope/SiliconFlow。
+实测（2026-12-11，qwen3.6-plus，本机）：非流式 45.7s，流式首字 30.6s、总 37.9s。
+不是网络问题，是模型在思考——见下方「已知限制」。
 
 ### Q: 嵌入模型怎么选？
 A: 必须使用 BAAI/bge-large-zh-v1.5（中文专用）。不要使用英文模型如 all-MiniLM-L6-v2，检索准确率会大幅下降。
@@ -230,7 +240,22 @@ python -c "from app.dataset_loader import DatasetLoader; loader = DatasetLoader(
 A: 正常行为。JWT Token 保存在 localStorage[lab_token]，刷新后会自动恢复。如需清除登录状态，手动删除该 key。
 
 ### Q: 流式输出偶尔卡顿？
-A: 正常现象。DashScope API 按 token 逐块返回，每 token 间隔 ~50-100ms。若需更流畅体验，可增大批量系数或更换更快的模型（如 qwen-turbo）。
+A: 不是卡顿。DashScope 的 qwen3 默认开启思考，前 30 秒左右只下发 `reasoning_content`，
+`delta.content` 一直是空；本项目只转发 `content`，所以呈现为"空白 30 秒然后瞬间出完"。
+换 qwen-turbo 或在上游请求里传 `enable_thinking: false` 可让首字降到 1 秒内（实测 0.67s）。
+
+## 已知限制
+
+诚实记录，别当它不存在：
+
+| 项 | 现状 | 实测依据 |
+|---|---|---|
+| **首字延迟** | 30.6s / 50.8s，远超"打字机"预期 | `scripts/timing_result.json`；根因是思考内容被丢弃，检索只占 0.1s |
+| **非流式总时长** | 45.7s / 次 | 同上，`llm.generate http=45.09s` |
+| **4 类自定义检测** | 未上线。训练集仅 17 张标注 / 656 张原图，mAP50 = 0，全 epoch 为 0 | `dataset/runs/lab_safety*/results.csv` |
+| **自定义模型输出** | 同一张图：custom 0 个框，COCO 7 个框 | `docs/`不可复现时用 `scripts/` 下两类权重各跑一次 |
+| **自动化测试** | 26 条，只覆盖分类器 / SSE / 流式管线 / 回写，无端到端 | `pytest` → 26 passed |
+| **部署** | 无 Dockerfile、无 CI | `Test-Path .github` = False |
 
 ## License
 
