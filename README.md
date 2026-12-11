@@ -7,7 +7,7 @@
 ### 📝 智能问答
 - 基于 RAG（检索增强生成）的实验室安全知识问答
 - 本地知识库向量检索 + LLM 生成回答（~900 条安全知识库，覆盖 19 个分类）
-- 流式输出：SSE 逐字下发（`/api/qa/ask/stream`）。**实测首字 30.6s / 50.8s，见下方「已知限制」**
+- 流式输出：SSE 逐字下发（`/api/qa/ask/stream`）。**实测首字 1.0s / 总 9.2s**（`LLM_ENABLE_THINKING=false`）
 - 自动识别闲聊/知识/紧急问题，动态切换回答模板
 - **纯文本输出**：禁止 Markdown 符号，直接显示可读内容
 
@@ -36,7 +36,7 @@
 | **数据库** | MySQL 8+ (SQLAlchemy ORM) |
 | **向量数据库** | ChromaDB (PersistentClient) |
 | **嵌入模型** | Sentence-BERT BAAI/bge-large-zh-v1.5 (1024 维，中文优化) |
-| **大语言模型** | 阿里云 DashScope qwen3.6-plus / SiliconFlow / OpenAI 兼容接口 |
+| **大语言模型** | 阿里云 DashScope qwen3.6-plus / SiliconFlow / OpenAI 兼容接口（默认关思考，见 `.env.example`） |
 | **视觉检测** | YOLOv8n (COCO 80 类预训练)；4 类自定义训练未达标，未上线 |
 | **前端框架** | Vue 3 (Composition API) + Element Plus + Tailwind CSS |
 | **构建工具** | Vite 4.5 |
@@ -240,9 +240,9 @@ python -c "from app.dataset_loader import DatasetLoader; loader = DatasetLoader(
 A: 正常行为。JWT Token 保存在 localStorage[lab_token]，刷新后会自动恢复。如需清除登录状态，手动删除该 key。
 
 ### Q: 流式输出偶尔卡顿？
-A: 不是卡顿。DashScope 的 qwen3 默认开启思考，前 30 秒左右只下发 `reasoning_content`，
-`delta.content` 一直是空；本项目只转发 `content`，所以呈现为"空白 30 秒然后瞬间出完"。
-换 qwen-turbo 或在上游请求里传 `enable_thinking: false` 可让首字降到 1 秒内（实测 0.67s）。
+A: 先看 `.env` 里的 `LLM_ENABLE_THINKING`。开着思考时，DashScope 的 qwen3 前 30 秒只下发
+`reasoning_content`，`delta.content` 恒为空，而本项目只转发 `content`，于是呈现为
+"空白 30 秒然后瞬间出完"。改成 `false` 后首字降到 1 秒内（实测 0.85~1.02s）。
 
 ## 已知限制
 
@@ -250,8 +250,9 @@ A: 不是卡顿。DashScope 的 qwen3 默认开启思考，前 30 秒左右只�
 
 | 项 | 现状 | 实测依据 |
 |---|---|---|
-| **首字延迟** | 30.6s / 50.8s，远超"打字机"预期 | `scripts/timing_result.json`；根因是思考内容被丢弃，检索只占 0.1s |
-| **非流式总时长** | 45.7s / 次 | 同上，`llm.generate http=45.09s` |
+| **首字延迟** | 关思考 **1.0s**；开思考 30.6s / 50.8s | `scripts/timing_result.json`、`scripts/ab_thinking_result.json` |
+| **非流式总时长** | 关思考 **11.7s**；开思考 45.7s | 同上，`llm.generate http=11.27s` |
+| **关思考的代价** | 答案正文缩短，同 prompt 对照差 2~5% 字数；未做系统化质量评测 | `scripts/ab_thinking_result.json` 的 `answer` 字段 |
 | **4 类自定义检测** | 未上线。训练集仅 17 张标注 / 656 张原图，mAP50 = 0，全 epoch 为 0 | `dataset/runs/lab_safety*/results.csv` |
 | **自定义模型输出** | 同一张图：custom 0 个框，COCO 7 个框 | `docs/`不可复现时用 `scripts/` 下两类权重各跑一次 |
 | **自动化测试** | 26 条，只覆盖分类器 / SSE / 流式管线 / 回写，无端到端 | `pytest` → 26 passed |

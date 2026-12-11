@@ -3,24 +3,24 @@
     "mode": "sync",
     "question": "如何正确使用灭火器？",
     "ttfb": null,
-    "total": 45.7,
-    "chars": 1018,
+    "total": 11.7,
+    "chars": 779,
     "risk": "无"
   },
   {
     "mode": "stream",
     "question": "如何正确使用灭火器？",
-    "ttfb": 30.59,
-    "total": 37.92,
-    "chars": 733,
-    "frames": 132
+    "ttfb": 1.02,
+    "total": 9.24,
+    "chars": 784,
+    "frames": 140
   },
   {
     "mode": "stream",
     "question": "发生化学品泄漏应该如何处理？",
-    "ttfb": 50.76,
-    "total": 60.79,
-    "chars": 1078,
-    "frames": 153
+    "ttfb": 1.3,
+    "total": 8.63,
+    "chars": 792,
+    "frames": 135
   }
 ]
