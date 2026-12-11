@@ -12,6 +12,7 @@
 """
 import argparse
 import collections
+import hashlib
 import sys
 from pathlib import Path
 
@@ -80,6 +81,33 @@ def report(split, img_dir, label_dir, names):
     }
 
 
+def find_duplicates() -> list:
+    """按内容哈希找重复图，返回 [(hash, {"train": [...], "val": [...]})]。
+
+    文件名不同不代表不是同一张。已知情况：
+      - val/user_lab.jpg 与 train/user_lab.jpg 内容一致 → 数据泄漏，
+        模型背完答案再考同一题，mAP 全是自欺。
+      - train/user_lab.jpg 与 train/user_lab_01.jpg 也一致，而且两份标签
+        框数不同（3 个 vs 4 个）→ 同一张图被喂了两套矛盾的监督信号。
+    这类错肉眼看不出来，必须脚本抓。
+    """
+    groups = {}
+    for split in ("train", "val"):
+        d = ROOT / "dataset" / "images" / split
+        if not d.exists():
+            continue
+        for p in d.rglob("*"):
+            if p.suffix.lower() not in IMG_SUFFIX:
+                continue
+            h = hashlib.sha256()
+            with open(p, "rb") as f:
+                for chunk in iter(lambda: f.read(1 << 20), b""):
+                    h.update(chunk)
+            groups.setdefault(h.hexdigest(), {"train": [], "val": []})[split].append(p.name)
+
+    return [(h, g) for h, g in groups.items() if len(g["train"]) + len(g["val"]) > 1]
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--strict", action="store_true", help="不达标就以非零码退出，方便挂 CI")
@@ -96,6 +124,20 @@ def main() -> int:
 
     print("\n" + "=" * 60)
     problems = []
+
+    leaks = find_duplicates()
+    for _h, groups in leaks:
+        if groups["train"] and groups["val"]:
+            problems.append(
+                f"数据泄漏：val 的 {groups['val']} 与 train 的 {groups['train']} 是同一张图，mAP 无意义"
+            )
+        elif len(groups["train"]) > 1:
+            problems.append(
+                f"训练集内部重复：{groups['train']} 是同一张图的多份拷贝，"
+                f"若标签不一致等于喂矛盾监督"
+            )
+        elif len(groups["val"]) > 1:
+            problems.append(f"验证集内部重复：{groups['val']} 是同一张图的拷贝")
 
     for idx, name in enumerate(names):
         n = train["boxes"].get(idx, 0)

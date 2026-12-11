@@ -1,0 +1,4 @@
+gas_cylinder
+power_strip
+fire_extinguisher
+chemical_container
