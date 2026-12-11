@@ -8,6 +8,7 @@ from ..rag_engine import rag
 from ..llm_client import ApiClient
 from ..auth import get_current_user
 from ..classifier import is_greeting, is_knowledge_question, is_safety_related
+from ..plaintext import StreamSanitizer
 from ..sse import format_sse
 from anyio import to_thread
 import asyncio
@@ -42,6 +43,7 @@ SERIOUS_SAFETY_PROMPT_TEMPLATE = """你是一位专业的实验室安全专家�
 5. 不要使用感叹号和表情符号
 6. **不要直接从参考资料中复制"预防建议"等章节内容**，需自行归纳总结
 7. 如果参考资料中有数学公式（如LaTeX语法），请用文字描述代替
+8. 输出纯文本：禁止使用任何 Markdown 标记（** 加粗、## 标题、行首 - 或 * 列表、反引号）
 """
 
 # 闲聊提示词模板
@@ -53,6 +55,8 @@ CHAT_PROMPT_TEMPLATE = """你是一位友好的实验室安全助手。用户现
 风险等级：高/中/低
 处置步骤：1. xxx 2. xxx ...
 预防建议：xxx
+
+输出纯文本，禁止使用任何 Markdown 标记（** 加粗、## 标题、行首 - 或 * 列表）。
 """
 
 # 问题分类（is_greeting / is_safety_related / is_knowledge_question）已抽到
@@ -82,6 +86,7 @@ KNOWLEDGE_PROMPT_TEMPLATE = """你是一位专业的实验室安全知识顾问�
 1. 用自然段落或编号列表来组织内容，不要使用"隐患类型"等标题
 2. 使用专业术语但也要解释清楚
 3. 如果参考资料中有数学公式（如LaTeX语法），请用文字描述代替
+4. 输出纯文本：禁止使用任何 Markdown 标记（** 加粗、## 标题、行首 - 或 * 列表、反引号）
 """
 
 def clean_knowledge_answer(answer: str) -> str:
@@ -376,12 +381,21 @@ async def _stream_and_persist(prompt: str, record_id, risk_hint=None):
     parts = []
     started = time.perf_counter()
     first_at = None
+    # 流式也要纯文本化：** 和行首 "- " 会被 TCP 分片切开，
+    # 所以用带状态的 sanitizer 扣住可能是标记开头的那一两个字符。
+    sanitizer = StreamSanitizer()
     try:
         async for chunk in client.generate_stream(prompt):
             if first_at is None:
                 first_at = time.perf_counter()
-            parts.append(chunk)
-            yield format_sse({"content": chunk})
+            clean = sanitizer.feed(chunk)
+            if clean:
+                parts.append(clean)
+                yield format_sse({"content": clean})
+        tail = sanitizer.flush()
+        if tail:
+            parts.append(tail)
+            yield format_sse({"content": tail})
         yield SSE_TERMINATOR
     except Exception as e:
         print(f"流式响应生成失败: {e}")

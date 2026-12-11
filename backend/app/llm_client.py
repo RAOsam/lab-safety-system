@@ -6,6 +6,7 @@ import httpx
 import requests
 
 from .config import API_BASE_URL, API_KEY, LLM_ENABLE_THINKING
+from .plaintext import to_plain_text
 from .sse import STREAM_DONE, parse_stream_line
 
 DEFAULT_MAX_NEW_TOKENS = 4096
@@ -92,7 +93,10 @@ class ApiClient:
 
             response.raise_for_status()
             result = response.json()
-            return result.get("choices", [{}])[0].get("message", {}).get("content", "").strip()
+            content = result.get("choices", [{}])[0].get("message", {}).get("content", "").strip()
+            # 出口统一纯文本化：prompt 里写了"禁止 Markdown"也管不住模型，
+            # 实测 20 题里有 3 题吐 ** 和行首 -，所以在代码层面兜底。
+            return to_plain_text(content)
 
         except requests.exceptions.HTTPError as e:
             return f"API调用失败: HTTP {response.status_code} - {response.text[:200]}"

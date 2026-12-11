@@ -39,6 +39,7 @@ os.chdir(ROOT / "backend")
 
 from app.config import API_BASE_URL, API_KEY  # noqa: E402
 from app.rag_engine import rag  # noqa: E402
+from app.plaintext import to_plain_text  # noqa: E402
 from app.routers.qa import (  # noqa: E402
     KNOWLEDGE_PROMPT_TEMPLATE,
     SERIOUS_SAFETY_PROMPT_TEMPLATE,
@@ -167,10 +168,20 @@ def _norm(text: str) -> str:
     return "".join(ch for ch in (text or "") if ch not in PUNCT).lower()
 
 
+def _has_markdown(text: str) -> bool:
+    if not text:
+        return False
+    return (
+        "**" in text
+        or bool(re.search(r"^#{1,6}\s", text, re.M))
+        or bool(re.search(r"^\s*[-*+]\s", text, re.M))
+    )
+
+
 def score(item, res, mode):
     ans = res.get("answer", "")
     if not ans:
-        return {"coverage": 0.0, "fmt_ok": False, "md_leak": False}
+        return {"coverage": 0.0, "fmt_ok": False, "md_leak": False, "md_leak_delivered": False}
 
     flat = _norm(ans)
     hit = sum(1 for grp in item["must"] if any(_norm(k) in flat for k in grp))
@@ -184,8 +195,14 @@ def score(item, res, mode):
     else:
         fmt_ok = True
 
-    md_leak = ("**" in ans) or bool(re.search(r"^#{1,6}\s", ans, re.M)) or bool(re.search(r"^\s*[-*]\s", ans, re.M))
-    return {"coverage": round(coverage, 2), "fmt_ok": fmt_ok, "md_leak": md_leak}
+    return {
+        "coverage": round(coverage, 2),
+        "fmt_ok": fmt_ok,
+        # 模型原始输出有没有 Markdown —— 衡量模型听话程度
+        "md_leak": _has_markdown(ans),
+        # 经过出口清洗后还有没有 —— 衡量用户实际看到的东西
+        "md_leak_delivered": _has_markdown(to_plain_text(ans)),
+    }
 
 
 def write_sheet(records, path):
@@ -226,10 +243,12 @@ def main() -> int:
         action="store_true",
         help="不调 LLM，只按现有 eval_qa_result.json 重算指标（改了评分规则时用）",
     )
+    parser.add_argument("--only", default="", help="只跑指定题号，逗号分隔，如 Q12,Q13,Q19")
     args = parser.parse_args()
 
+    only = {s.strip().upper() for s in args.only.split(",") if s.strip()}
     modes = [m.strip() for m in args.modes.split(",") if m.strip()]
-    items = QUESTIONS[: args.questions]
+    items = [it for it in QUESTIONS if not only or it["id"] in only][: args.questions]
 
     if args.rescore:
         src = ROOT / "scripts" / "eval_qa_result.json"
@@ -240,6 +259,11 @@ def main() -> int:
             if item and "answer" in rec:
                 rec.update(score(item, rec, rec["mode"]))
                 rec["kind"] = item["kind"]
+        if only:
+            all_records = list(records)
+            records = [r for r in all_records if r["id"] in only]
+        else:
+            all_records = records
         modes = sorted({r["mode"] for r in records})
         print(f"重算 {len(records)} 条记录（未调用 LLM）\n")
     else:
@@ -268,9 +292,13 @@ def main() -> int:
                 else:
                     print(f"    {mode:<5} 覆盖 {rec['coverage']:.0%}  格式{'OK' if rec['fmt_ok'] else 'NG'}  "
                           f"首字 {rec['ttfb']}s  总 {rec['total']}s  {rec['chars']} 字")
+        all_records = records
 
+    if all_records is None:
+        all_records = records
     out_json = ROOT / "scripts" / "eval_qa_result.json"
-    out_json.write_text(json.dumps(records, ensure_ascii=False, indent=2), encoding="utf-8")
+    # 全量落盘：--only 只影响屏幕输出，别把已有结果截断
+    out_json.write_text(json.dumps(all_records, ensure_ascii=False, indent=2), encoding="utf-8")
 
     sheet = ROOT / "docs" / "qa_eval_sheet.md"
     sheet.parent.mkdir(exist_ok=True)
@@ -284,11 +312,13 @@ def main() -> int:
             continue
         avg_cov = sum(r["coverage"] for r in rs) / len(rs)
         fmt = sum(1 for r in rs if r["fmt_ok"])
-        md = sum(1 for r in rs if r["md_leak"])
+        md = sum(1 for r in rs if r.get("md_leak"))
+        md_delivered = sum(1 for r in rs if r.get("md_leak_delivered"))
         avg_ttfb = sum(r["ttfb"] or 0 for r in rs) / len(rs)
         avg_total = sum(r["total"] for r in rs) / len(rs)
         print(f"{mode:<6} 题数 {len(rs):>2}  平均覆盖 {avg_cov:.0%}  格式合规 {fmt}/{len(rs)}  "
-              f"Markdown混入 {md}  平均首字 {avg_ttfb:.2f}s  平均总时长 {avg_total:.1f}s")
+              f"Markdown(模型原始) {md}  Markdown(清洗后交付) {md_delivered}  "
+              f"平均首字 {avg_ttfb:.2f}s  平均总时长 {avg_total:.1f}s")
 
     print(f"\n明细 {out_json.relative_to(ROOT)}")
     print(f"打分表 {sheet.relative_to(ROOT)}  ← 你只需要填三个 1-5 分")
