@@ -111,7 +111,17 @@ def find_duplicates() -> list:
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--strict", action="store_true", help="不达标就以非零码退出，方便挂 CI")
+    parser.add_argument(
+        "--deferred",
+        default="",
+        help="暂缓的类别名，逗号分隔。这些类不参与达标判定，但仍在表里显示",
+    )
     args = parser.parse_args()
+
+    deferred = {s.strip() for s in args.deferred.split(",") if s.strip()}
+    unknown = deferred - set(load_names()[1])
+    if unknown:
+        print(f"[warn] --deferred 里有不存在的类别: {sorted(unknown)}")
 
     cfg, names = load_names()
     print(f"data.yaml: nc={cfg['nc']}  names={names}")
@@ -140,6 +150,8 @@ def main() -> int:
             problems.append(f"验证集内部重复：{groups['val']} 是同一张图的拷贝")
 
     for idx, name in enumerate(names):
+        if name in deferred:
+            continue
         n = train["boxes"].get(idx, 0)
         if n < MIN_BOXES_PER_CLASS:
             problems.append(f"类别 {name} 训练框只有 {n}，要求 >= {MIN_BOXES_PER_CLASS}")
@@ -156,7 +168,11 @@ def main() -> int:
         ratio = val["with_boxes"] / max(train["with_boxes"] + val["with_boxes"], 1)
         if ratio < MIN_VAL_RATIO:
             problems.append(f"验证集占比 {ratio:.0%}，要求 >= {MIN_VAL_RATIO:.0%}（现在 {val['with_boxes']} 张，太少）")
-        missing_cls = [names[i] for i in range(len(names)) if val["boxes"].get(i, 0) == 0]
+        missing_cls = [
+            names[i]
+            for i in range(len(names))
+            if val["boxes"].get(i, 0) == 0 and names[i] not in deferred
+        ]
         if missing_cls:
             problems.append(f"验证集缺少这些类别: {missing_cls}")
 
@@ -164,9 +180,14 @@ def main() -> int:
         print("结论：还不具备训练出可用模型的条件 ——")
         for p in problems:
             print("  -", p)
+        if deferred:
+            print(f"\n暂缓类别（不参与判定）: {', '.join(sorted(deferred))}")
+            print("  这些类训练时 mAP 会是 0 —— 那是没数据，不是模型坏了。")
         return 1 if args.strict else 0
 
     print("结论：数据量达标，可以开始训练。")
+    if deferred:
+        print(f"      注意：{', '.join(sorted(deferred))} 仍是暂缓状态，训练后这两类 mAP 为 0。")
     return 0
 
 
