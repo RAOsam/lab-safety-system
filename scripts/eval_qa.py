@@ -205,37 +205,54 @@ def score(item, res, mode):
     }
 
 
-def write_sheet(records, path, overall=None):
-    """overall=(准确性, 完整性, 可执行性)：整体评分，逐行套用。
+def write_sheet(records, path, overall=None, per_question=None):
+    """per_question={题号: 综合分}：人对单题给的总分。
 
-    注意：套用整体分不等于逐题判断过。表头会写清楚，免得拿它冒充 A/B 结论。
+    注意区分两种东西，别混：
+        --scores  Q12=5,Q13=5,Q19=3   人对某一题的综合评分
+        --overall-score 5,5,3          人对三个维度的整体印象
+    只给部分题打分是完全正常的，没打分的留空，不要用整体分去填。
     """
+    per_question = per_question or {}
     acc, comp, exec_ = overall if overall else ("", "", "")
 
     lines = ["# 问答质量人工打分表", ""]
+    if per_question:
+        given = "、".join(f"{k}={v}" for k, v in per_question.items())
+        lines += [
+            f"> **人工综合评分（单题总分 1-5）：{given}**",
+            ">",
+            "> 只对已看的题打过分，其余留空。分数是「这题答得好不好」的总印象，",
+            "> 不是准确性/完整性/可执行性三个维度分别的分数。",
+            "",
+        ]
     if overall:
         lines += [
             f"> **整体评分（人工给出）：准确性 {acc} / 完整性 {comp} / 可执行性 {exec_}**",
             ">",
             "> 下面三列是把这个整体判断套用到每一行，**不是逐题独立打的分**。",
-            "> 因此本表能支撑的结论是「答案整体准确、完整，但可执行性偏弱」，",
-            "> 不能支撑「fast 与 think 哪个更好」——那需要至少 5 道锚点题分别打分。",
             "",
         ]
-    else:
-        lines += ["> 自动指标已算好，这一页只需要你填三个 1-5 分。", ""]
+    if not per_question and not overall:
+        lines += ["> 自动指标已算好，其余列按需填写。", ""]
 
     lines += [
-        "| 题号 | 问题 | 模式 | 自动覆盖率 | 格式合规 | Markdown混入 | 准确性 | 完整性 | 可执行性 |",
-        "|---|---|---|---|---|---|---|---|---|",
+        "| 题号 | 问题 | 模式 | 自动覆盖率 | 格式合规 | MD(模型原始) | MD(交付) | 综合评分 | 准确性 | 完整性 | 可执行性 |",
+        "|---|---|---|---|---|---|---|---|---|---|---|",
     ]
     for r in records:
+        score_cell = per_question.get(r["id"], "")
         if "error" in r:
-            lines.append(f"| {r['id']} | {r['q']} | {r['mode']} | 失败 | - | - | {acc} | {comp} | {exec_} |")
+            lines.append(
+                f"| {r['id']} | {r['q']} | {r['mode']} | 失败 | - | - | - | {score_cell} | {acc} | {comp} | {exec_} |"
+            )
             continue
+        has_md = "❌" if r.get("md_leak") else "✅"
+        md_delivered = "❌" if r.get("md_leak_delivered") else "✅"
         lines.append(
             f"| {r['id']} | {r['q']} | {r['mode']} | {r['coverage']:.0%} | "
-            f"{'✅' if r['fmt_ok'] else '❌'} | {'❌' if r['md_leak'] else '✅'} | {acc} | {comp} | {exec_} |"
+            f"{'✅' if r['fmt_ok'] else '❌'} | {has_md} | {md_delivered} | "
+            f"{score_cell} | {acc} | {comp} | {exec_} |"
         )
 
     lines += ["", "## 答案原文（对照阅读）", ""]
@@ -267,6 +284,11 @@ def main() -> int:
         "--overall-score",
         default="",
         help="人工整体评分，三个值如 5,5,3（准确性,完整性,可执行性），会套用到打分表每一行",
+    )
+    parser.add_argument(
+        "--scores",
+        default="",
+        help="人工单题综合评分，格式 Q12=5,Q13=5,Q19=3",
     )
     args = parser.parse_args()
 
@@ -333,8 +355,18 @@ def main() -> int:
             print("--overall-score 需要三个值，如 5,5,3")
             return 2
         overall = tuple(parts)
+
+    per_question = {}
+    if args.scores:
+        for chunk in args.scores.split(","):
+            if "=" not in chunk:
+                print(f"--scores 格式错误: {chunk!r}，应为 Q12=5")
+                return 2
+            k, v = chunk.split("=", 1)
+            per_question[k.strip().upper()] = v.strip()
+
     # 用全量记录生成表，别用 --only 过滤后的子集
-    write_sheet(all_records, sheet, overall)
+    write_sheet(all_records, sheet, overall, per_question)
 
     # 汇总
     print("\n" + "=" * 72)
