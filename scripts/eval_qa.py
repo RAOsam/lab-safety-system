@@ -52,6 +52,13 @@ from app.routers.qa import (  # noqa: E402
 MODEL = "qwen3.6-plus"
 HAZARD_MARKERS = ["隐患类型", "风险等级", "处置步骤", "预防建议"]
 
+# 可执行性的自动代理指标：答案里出现"条件/阈值/否则"这类字样，
+# 才说明它给了"照着做"的判据，而不是只讲原理。
+EXEC_PATTERN = re.compile(
+    r"(若|如果|否则|说明|表示|视为|低于|高于|超过|不足|不超过|不低于|大于|小于"
+    r"|≤|≥|<|>|正常范围|应在|立即|第一时间|切忌|切勿)"
+)
+
 # kind: knowledge / hazard / chat
 # must: 要点组，每组是一个同义词列表，命中任意一个即算覆盖
 QUESTIONS = [
@@ -202,6 +209,8 @@ def score(item, res, mode):
         "md_leak": _has_markdown(ans),
         # 经过出口清洗后还有没有 —— 衡量用户实际看到的东西
         "md_leak_delivered": _has_markdown(to_plain_text(ans)),
+        # 可执行性代理：出现"条件/阈值/否则"的次数
+        "exec_signals": len(EXEC_PATTERN.findall(ans)),
     }
 
 
@@ -290,6 +299,8 @@ def main() -> int:
         default="",
         help="人工单题综合评分，格式 Q12=5,Q13=5,Q19=3",
     )
+    parser.add_argument("--in-name", default="eval_qa_result", help="rescore 读哪个文件（不含 .json）")
+    parser.add_argument("--out-name", default="eval_qa_result", help="结果写到哪个文件（不含 .json）")
     args = parser.parse_args()
 
     only = {s.strip().upper() for s in args.only.split(",") if s.strip()}
@@ -297,7 +308,7 @@ def main() -> int:
     items = [it for it in QUESTIONS if not only or it["id"] in only][: args.questions]
 
     if args.rescore:
-        src = ROOT / "scripts" / "eval_qa_result.json"
+        src = ROOT / "scripts" / f"{args.in_name}.json"
         records = json.loads(src.read_text(encoding="utf-8"))
         by_id = {it["id"]: it for it in QUESTIONS}
         for rec in records:
@@ -342,7 +353,7 @@ def main() -> int:
 
     if all_records is None:
         all_records = records
-    out_json = ROOT / "scripts" / "eval_qa_result.json"
+    out_json = ROOT / "scripts" / f"{args.out_name}.json"
     # 全量落盘：--only 只影响屏幕输出，别把已有结果截断
     out_json.write_text(json.dumps(all_records, ensure_ascii=False, indent=2), encoding="utf-8")
 
@@ -380,9 +391,10 @@ def main() -> int:
         md_delivered = sum(1 for r in rs if r.get("md_leak_delivered"))
         avg_ttfb = sum(r["ttfb"] or 0 for r in rs) / len(rs)
         avg_total = sum(r["total"] for r in rs) / len(rs)
+        avg_exec = sum(r.get("exec_signals", 0) for r in rs) / len(rs)
         print(f"{mode:<6} 题数 {len(rs):>2}  平均覆盖 {avg_cov:.0%}  格式合规 {fmt}/{len(rs)}  "
               f"Markdown(模型原始) {md}  Markdown(清洗后交付) {md_delivered}  "
-              f"平均首字 {avg_ttfb:.2f}s  平均总时长 {avg_total:.1f}s")
+              f"可执行信号 {avg_exec:.1f}  平均首字 {avg_ttfb:.2f}s  平均总时长 {avg_total:.1f}s")
 
     print(f"\n明细 {out_json.relative_to(ROOT)}")
     print(f"打分表 {sheet.relative_to(ROOT)}  ← 你只需要填三个 1-5 分")
