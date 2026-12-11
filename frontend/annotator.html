@@ -65,11 +65,41 @@ let boxes = [];
 let drawing = false;
 let startX, startY, currentBox = null;
 let selectedBox = -1;
+let blobUrl = null;
+
+// 走相对路径，由 vite 代理转发到后端；不再写死 host:port。
+// 后端这几个接口现在要鉴权，所以每次请求都带上 localStorage 里的 JWT。
+const API = '/api/dataset';
+
+function authHeaders(extra) {
+    const token = localStorage.getItem('lab_token');
+    const h = Object.assign({}, extra || {});
+    if (token) h['Authorization'] = 'Bearer ' + token;
+    return h;
+}
+
+async function apiFetch(path, options) {
+    const res = await fetch(API + path, Object.assign({}, options, {
+        headers: authHeaders((options && options.headers) || {})
+    }));
+    if (res.status === 401 || res.status === 403) {
+        throw new Error('未登录或登录已过期，请先回到系统页面登录');
+    }
+    if (!res.ok) {
+        throw new Error('请求失败 HTTP ' + res.status);
+    }
+    return res;
+}
 
 // 加载图片列表
 async function loadImages() {
-    const res = await fetch('http://localhost:8001/api/dataset/images');
-    images = await res.json();
+    try {
+        const res = await apiFetch('/images');
+        images = await res.json();
+    } catch (e) {
+        document.body.innerHTML = '<h2>' + e.message + '</h2>';
+        return;
+    }
     if (images.length === 0) {
         document.body.innerHTML = '<h2>没有找到图片，请先将图片放到 dataset/images/train/ 目录</h2>';
         return;
@@ -77,10 +107,19 @@ async function loadImages() {
     loadImage(0);
 }
 
-function loadImage(idx) {
+async function loadImage(idx) {
     if (idx < 0 || idx >= images.length) return;
     currentIdx = idx;
-    const imgPath = 'http://localhost:8001/api/dataset/images/' + encodeURIComponent(images[idx]);
+    try {
+        // <img src> 无法携带 Authorization 头，所以先 fetch 成 blob 再交给 img
+        const res = await apiFetch('/images/' + encodeURIComponent(images[idx]));
+        const blob = await res.blob();
+        if (blobUrl) URL.revokeObjectURL(blobUrl);
+        blobUrl = URL.createObjectURL(blob);
+    } catch (e) {
+        imageInfo.textContent = e.message;
+        return;
+    }
     img.onload = function() {
         canvas.width = img.width;
         canvas.height = img.height;
@@ -88,19 +127,20 @@ function loadImage(idx) {
         imageInfo.textContent = (idx + 1) + '/' + images.length + ' - ' + images[idx];
         loadLabels();
     };
-    img.src = imgPath;
+    img.src = blobUrl;
 }
 
 function loadLabels() {
     const name = images[currentIdx];
-    fetch('http://localhost:8001/api/dataset/labels/' + encodeURIComponent(name))
+    apiFetch('/labels/' + encodeURIComponent(name))
         .then(r => r.json())
         .then(data => {
             boxes = data.boxes || [];
             selectedBox = -1;
             drawBoxes();
             updateStats();
-        });
+        })
+        .catch(e => { imageInfo.textContent = e.message; });
 }
 
 function updateStats() {
@@ -219,17 +259,17 @@ function clearBoxes() {
 
 async function saveCurrent() {
     const name = images[currentIdx];
-    const res = await fetch('http://localhost:8001/api/dataset/save', {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({filename: name, boxes: boxes})
-    });
-    const data = await res.json();
-    if (data.ok) {
-        alert('已保存 ' + boxes.length + ' 个标注');
+    try {
+        const res = await apiFetch('/save', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({filename: name, boxes: boxes})
+        });
+        const data = await res.json();
+        alert('已保存 ' + data.count + ' 个标注');
         nextImage();
-    } else {
-        alert('保存失败: ' + data.error);
+    } catch (e) {
+        alert('保存失败: ' + e.message);
     }
 }
 

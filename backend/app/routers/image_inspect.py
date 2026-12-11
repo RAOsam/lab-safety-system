@@ -1,4 +1,4 @@
-from fastapi import APIRouter, UploadFile, File, HTTPException
+from fastapi import APIRouter, Depends, UploadFile, File, HTTPException
 from PIL import Image
 import io
 import cv2
@@ -12,18 +12,43 @@ from ultralytics import YOLO
 from ..config import YOLO_MODEL_PATH
 from ..llm_client import ApiClient
 from ..rag_engine import rag
+from ..auth import get_current_user
 
 router = APIRouter(prefix="/api/image", tags=["图像识别"])
 
-# 加载YOLO模型
-try:
-    yolo_model = YOLO(YOLO_MODEL_PATH)
-except Exception as e:
-    print(f"加载YOLO模型失败 ({YOLO_MODEL_PATH}): {e}")
-    import os
-    fallback_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "models", "yolov8n.pt")
-    print(f"尝试加载备用路径: {fallback_path}")
-    yolo_model = YOLO(fallback_path)
+_yolo_model = None
+
+
+def get_yolo_model():
+    """首次调用时才加载 YOLO。
+
+    以前是 import 阶段无条件 `YOLO(...)`：模型文件被 .gitignore 排除，
+    新机器上根本没有 models/*.pt，于是**整个 FastAPI 进程起不来**——
+    一个可选功能拖垮整个服务。
+    改成懒加载后，缺模型只有这个接口返回 503，其余功能正常。
+    """
+    global _yolo_model
+    if _yolo_model is not None:
+        return _yolo_model
+
+    fallback = os.path.join(
+        os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "models", "yolov8n.pt"
+    )
+    last_err = None
+    for path in (YOLO_MODEL_PATH, fallback):
+        try:
+            _yolo_model = YOLO(path)
+            print(f"[image] YOLO 已加载: {path}")
+            return _yolo_model
+        except Exception as e:
+            last_err = e
+            print(f"[image] 加载失败 {path}: {e}")
+
+    raise HTTPException(
+        status_code=503,
+        detail=f"视觉模型不可用（{YOLO_MODEL_PATH} 与备用路径均加载失败）: {last_err}。"
+               f"把 yolov8n.pt 放到 backend/models/ 后重启。",
+    )
 
 # 类别名称中英文映射
 CLASS_NAME_MAP = {
@@ -303,7 +328,7 @@ def clean_detections(detections):
     return cleaned
 
 @router.post("/inspect")
-async def inspect_image(file: UploadFile = File(...)):
+async def inspect_image(file: UploadFile = File(...), current_user: dict = Depends(get_current_user)):
     try:
         if file.content_type is not None and not file.content_type.startswith('image/'):
             raise HTTPException(status_code=400, detail="请上传图片文件")
@@ -311,8 +336,9 @@ async def inspect_image(file: UploadFile = File(...)):
         img = Image.open(io.BytesIO(contents)).convert('RGB')
         img_cv = cv2.cvtColor(np.array(img), cv2.COLOR_RGB2BGR)
 
-        # YOLO检测
-        results = yolo_model(img_cv, verbose=False)
+        # YOLO检测（首次调用才加载模型，缺模型返回 503）
+        model = get_yolo_model()
+        results = model(img_cv, verbose=False)
         detections = []
         for r in results:
             boxes = r.boxes
@@ -320,7 +346,7 @@ async def inspect_image(file: UploadFile = File(...)):
                 for box in boxes:
                     cls = int(box.cls[0])
                     conf = float(box.conf[0])
-                    class_name = yolo_model.names[cls]
+                    class_name = model.names[cls]
                     detections.append({"class": class_name, "confidence": conf})
 
         # 清理检测结果

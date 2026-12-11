@@ -238,16 +238,25 @@ const sendMessage = async () => {
     const decoder = new TextDecoder()
     let fullAnswer = ''
     let buffer = ''
-    
-    while (true) {
+    let serverDone = false
+
+    while (!serverDone) {
       const { done, value } = await reader.read()
       if (done) break
       
-      buffer += decoder.decode(value, { stream: false })
+      // stream: true —— 必须。GBK 无关，中文在 UTF-8 里占 3 字节，
+      // 一个汉字的字节被 TCP 分片切到两个 chunk 里时，stream:false 会把
+      // 前后两半各解一次，结果是两个乱码方块。
+      buffer += decoder.decode(value, { stream: true })
       const parts = buffer.split('\n')
       buffer = parts.pop() // Keep partial line
       
       for (const part of parts) {
+        // 服务端会发显式终止帧 data: [DONE]，它不是 JSON，别喂给 JSON.parse
+        if (part.trim() === 'data: [DONE]') {
+          serverDone = true
+          break
+        }
         if (part.startsWith('data: ')) {
           try {
             const jsonStr = part.slice(6)
@@ -269,6 +278,11 @@ const sendMessage = async () => {
       }
     }
     
+    // 服务端已明确结束，主动释放连接，不等垃圾回收
+    if (serverDone) {
+      try { await reader.cancel() } catch (e) { /* 已关闭 */ }
+    }
+
     // Finalize
     const parsed = formatAnswer(fullAnswer)
     messages.value[msgIndex] = {

@@ -202,7 +202,7 @@ npm run dev
 |------|------|------|------|
 | /api/qa/ask | POST | 非流式问答 | 否 |
 | /api/qa/ask/stream | POST | **流式问答** (SSE) | 是 |
-| /api/image/inspect | POST | 图片隐患检测 | 否 |
+| /api/image/inspect | POST | 图片隐患检测 | 是 |
 | /api/inspection/* | GET/POST/PUT/DELETE | 检查记录 CRUD（后端内部路由） | 是 |
 | /api/inspections | GET/POST/PUT/DELETE | 检查记录 CRUD（前端兼容路由） | 是 |
 | /api/user/register | POST | 用户注册 | 否 |
