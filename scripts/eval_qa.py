@@ -205,18 +205,37 @@ def score(item, res, mode):
     }
 
 
-def write_sheet(records, path):
-    lines = ["# 问答质量人工打分表", "",
-             "> 自动指标已算好，这一页只需要你填三个 1-5 分。", "",
-             "| 题号 | 问题 | 模式 | 自动覆盖率 | 格式合规 | Markdown混入 | 准确性 | 完整性 | 可执行性 |",
-             "|---|---|---|---|---|---|---|---|---|"]
+def write_sheet(records, path, overall=None):
+    """overall=(准确性, 完整性, 可执行性)：整体评分，逐行套用。
+
+    注意：套用整体分不等于逐题判断过。表头会写清楚，免得拿它冒充 A/B 结论。
+    """
+    acc, comp, exec_ = overall if overall else ("", "", "")
+
+    lines = ["# 问答质量人工打分表", ""]
+    if overall:
+        lines += [
+            f"> **整体评分（人工给出）：准确性 {acc} / 完整性 {comp} / 可执行性 {exec_}**",
+            ">",
+            "> 下面三列是把这个整体判断套用到每一行，**不是逐题独立打的分**。",
+            "> 因此本表能支撑的结论是「答案整体准确、完整，但可执行性偏弱」，",
+            "> 不能支撑「fast 与 think 哪个更好」——那需要至少 5 道锚点题分别打分。",
+            "",
+        ]
+    else:
+        lines += ["> 自动指标已算好，这一页只需要你填三个 1-5 分。", ""]
+
+    lines += [
+        "| 题号 | 问题 | 模式 | 自动覆盖率 | 格式合规 | Markdown混入 | 准确性 | 完整性 | 可执行性 |",
+        "|---|---|---|---|---|---|---|---|---|",
+    ]
     for r in records:
         if "error" in r:
-            lines.append(f"| {r['id']} | {r['q']} | {r['mode']} | 失败 | - | - | - | - | - |")
+            lines.append(f"| {r['id']} | {r['q']} | {r['mode']} | 失败 | - | - | {acc} | {comp} | {exec_} |")
             continue
         lines.append(
             f"| {r['id']} | {r['q']} | {r['mode']} | {r['coverage']:.0%} | "
-            f"{'✅' if r['fmt_ok'] else '❌'} | {'❌' if r['md_leak'] else '✅'} |  |  |  |"
+            f"{'✅' if r['fmt_ok'] else '❌'} | {'❌' if r['md_leak'] else '✅'} | {acc} | {comp} | {exec_} |"
         )
 
     lines += ["", "## 答案原文（对照阅读）", ""]
@@ -244,6 +263,11 @@ def main() -> int:
         help="不调 LLM，只按现有 eval_qa_result.json 重算指标（改了评分规则时用）",
     )
     parser.add_argument("--only", default="", help="只跑指定题号，逗号分隔，如 Q12,Q13,Q19")
+    parser.add_argument(
+        "--overall-score",
+        default="",
+        help="人工整体评分，三个值如 5,5,3（准确性,完整性,可执行性），会套用到打分表每一行",
+    )
     args = parser.parse_args()
 
     only = {s.strip().upper() for s in args.only.split(",") if s.strip()}
@@ -302,7 +326,15 @@ def main() -> int:
 
     sheet = ROOT / "docs" / "qa_eval_sheet.md"
     sheet.parent.mkdir(exist_ok=True)
-    write_sheet(records, sheet)
+    overall = None
+    if args.overall_score:
+        parts = [p.strip() for p in args.overall_score.split(",")]
+        if len(parts) != 3:
+            print("--overall-score 需要三个值，如 5,5,3")
+            return 2
+        overall = tuple(parts)
+    # 用全量记录生成表，别用 --only 过滤后的子集
+    write_sheet(all_records, sheet, overall)
 
     # 汇总
     print("\n" + "=" * 72)
