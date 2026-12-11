@@ -43,14 +43,25 @@ def test_chunks_are_forwarded_as_sse_frames(monkeypatch):
         'data: {"content": "你好"}\n\n',
         'data: {"content": "，"}\n\n',
         'data: {"content": "世界"}\n\n',
+        "data: [DONE]\n\n",
     ]
     assert written == [(7, "你好，世界", "无")]
+
+
+def test_stream_ends_with_explicit_terminator(monkeypatch):
+    """结束必须有显式终止帧，前端不该靠"连接被关"判断。"""
+    frames, _ = _drive(monkeypatch, _FakeClient(chunks=("只有一段",)))
+    assert frames[-1] == "data: [DONE]\n\n"
+    assert frames[0] == 'data: {"content": "只有一段"}\n\n'
 
 
 def test_upstream_failure_yields_friendly_frame_and_still_writes_back(monkeypatch):
     frames, written = _drive(monkeypatch, _FakeClient(boom=True))
 
-    assert frames == ['data: {"content": "抱歉，服务暂时不可用。"}\n\n']
+    assert frames == [
+        'data: {"content": "抱歉，服务暂时不可用。"}\n\n',
+        "data: [DONE]\n\n",
+    ]
     # 空答案也要落库，否则记录永远停在「待分析」且 answer 为空串
     assert written == [(7, "", "无")]
 

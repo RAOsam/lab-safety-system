@@ -9,8 +9,15 @@ import bcrypt
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 
+from .config import JWT_SECRET_KEY
+
 # JWT配置
-SECRET_KEY = "your-secret-key-here-change-in-production"  # 生产环境应该使用环境变量
+# 密钥从环境变量读。没配就走明确的开发占位值并告警——
+# 以前这里硬编码一个固定字符串，公开仓库等于把伪造 token 的钥匙挂在门上。
+_DEV_SECRET = "dev-only-insecure-secret-change-me"
+SECRET_KEY = JWT_SECRET_KEY or _DEV_SECRET
+if not JWT_SECRET_KEY:
+    print("[warn] 未配置 JWT_SECRET_KEY，正在使用开发占位密钥；生产环境必须设置")
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 30
 

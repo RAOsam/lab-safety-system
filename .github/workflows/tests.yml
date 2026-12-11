@@ -1,0 +1,39 @@
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      # 只装测试真正需要的包。torch / chromadb / ultralytics 加起来好几个 G，
+      # 单测里 rag_engine 是 stub，装了纯属浪费 CI 时间。
+      - name: Install minimal deps
+        run: |
+          python -m pip install --upgrade pip
+          pip install \
+            "fastapi==0.104.1" \
+            "sqlalchemy==2.0.23" \
+            "pymysql==1.1.0" \
+            "pyjwt==2.8.0" \
+            "python-dotenv==1.0.0" \
+            "python-multipart==0.0.6" \
+            bcrypt httpx requests anyio "pytest>=8"
+
+      - name: Run tests
+        env:
+          # create_engine 是惰性的，不会真连库；给个语法合法的 URL 即可
+          MYSQL_URL: mysql+pymysql://ci:ci@127.0.0.1:3306/ci
+          JWT_SECRET_KEY: ci-only-secret
+          LLM_ENABLE_THINKING: "false"
+          LAB_DEBUG: "false"
+        run: pytest -q

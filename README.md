@@ -201,12 +201,17 @@ npm run dev
 | 端点 | 方法 | 说明 | 认证 |
 |------|------|------|------|
 | /api/qa/ask | POST | 非流式问答 | 否 |
-| /api/qa/ask/stream | POST | **流式问答** (SSE) | 否 |
+| /api/qa/ask/stream | POST | **流式问答** (SSE) | 是 |
 | /api/image/inspect | POST | 图片隐患检测 | 否 |
-| /api/inspections | GET/POST | 检查记录 CRUD | 是 |
+| /api/inspection/* | GET/POST/PUT/DELETE | 检查记录 CRUD（后端内部路由） | 是 |
+| /api/inspections | GET/POST/PUT/DELETE | 检查记录 CRUD（前端兼容路由） | 是 |
 | /api/user/register | POST | 用户注册 | 否 |
 | /api/user/login | POST | 用户登录 | 否 |
 | /api/user/list | GET | 用户列表 | 管理员 |
+
+> 2026-12-11 修正：`/api/inspection*` 之前 8 个端点全部没有鉴权依赖，
+> 不带 token 就能读和删检查记录。现已全部挂上 `get_current_user`，
+> 并由 `tests/test_route_auth.py` 逐路由断言，新增端点漏挂会直接红。
 
 ### 流式响应格式
 
@@ -217,6 +222,7 @@ Content-Type: text/event-stream
 data: {"content": "你好呀！"}
 data: {"content": "很高兴见到你～"}
 data: {"content": "我是..."}
+data: [DONE]
 ```
 
 ## 常见问题
@@ -243,6 +249,22 @@ A: 正常行为。JWT Token 保存在 localStorage[lab_token]，刷新后会自�
 A: 先看 `.env` 里的 `LLM_ENABLE_THINKING`。开着思考时，DashScope 的 qwen3 前 30 秒只下发
 `reasoning_content`，`delta.content` 恒为空，而本项目只转发 `content`，于是呈现为
 "空白 30 秒然后瞬间出完"。改成 `false` 后首字降到 1 秒内（实测 0.85~1.02s）。
+
+## 开发与测试
+
+```bash
+# 单测：43 条，1 秒左右，不联网、不连库、不加载模型
+..\.venv\Scripts\python.exe -m pytest
+
+# 延迟分段实测（需后端已在 8001 运行）
+..\.venv\Scripts\python.exe scripts\timing_probe.py
+
+# 思考开/关对照（直连上游，不需要后端）
+..\.venv\Scripts\python.exe scripts\ab_thinking.py --questions 2
+```
+
+CI 见 `.github/workflows/tests.yml`：push / PR 自动跑 pytest。
+只装测试必需的包，不装 torch / chromadb / ultralytics（单测里 `rag_engine` 是 stub）。
 
 ## 已知限制
 

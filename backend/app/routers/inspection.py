@@ -3,7 +3,8 @@ from sqlalchemy.orm import Session
 from pydantic import BaseModel
 from datetime import datetime, date
 from typing import Optional
-from ..database import SessionLocal
+from ..database import get_db
+from ..auth import get_current_user
 from ..models import InspectionRecord
 
 router = APIRouter(prefix="/api/inspection", tags=["检查记录"])
@@ -21,7 +22,7 @@ class InspectionUpdate(BaseModel):
     completed_at: Optional[datetime] = None
 
 @router.post("/create")
-def create_record(record: InspectionCreate, db: Session = Depends(lambda: SessionLocal())):
+def create_record(record: InspectionCreate, db: Session = Depends(get_db), current_user: dict = Depends(get_current_user)):
     db_record = InspectionRecord(
         location=record.location,
         inspector=record.inspector,
@@ -46,12 +47,12 @@ def create_record(record: InspectionCreate, db: Session = Depends(lambda: Sessio
     }
 
 @router.get("/list")
-def list_records(skip: int = 0, limit: int = 100, db: Session = Depends(lambda: SessionLocal())):
+def list_records(skip: int = 0, limit: int = 100, db: Session = Depends(get_db), current_user: dict = Depends(get_current_user)):
     records = db.query(InspectionRecord).offset(skip).limit(limit).all()
     return records
 
 @router.put("/{record_id}")
-def update_record(record_id: int, update: InspectionUpdate, db: Session = Depends(lambda: SessionLocal())):
+def update_record(record_id: int, update: InspectionUpdate, db: Session = Depends(get_db), current_user: dict = Depends(get_current_user)):
     record = db.query(InspectionRecord).filter(InspectionRecord.id == record_id).first()
     if not record:
         raise HTTPException(status_code=404, detail="记录不存在")
@@ -63,7 +64,7 @@ def update_record(record_id: int, update: InspectionUpdate, db: Session = Depend
     return record
 
 @router.delete("/{record_id}")
-def delete_record(record_id: int, db: Session = Depends(lambda: SessionLocal())):
+def delete_record(record_id: int, db: Session = Depends(get_db), current_user: dict = Depends(get_current_user)):
     record = db.query(InspectionRecord).filter(InspectionRecord.id == record_id).first()
     if not record:
         raise HTTPException(status_code=404, detail="记录不存在")
@@ -87,7 +88,7 @@ class FrontendInspectionCreate(BaseModel):
     deadline: Optional[date] = None
 
 @frontend_router.post("/inspections")
-def frontend_create_record(record: FrontendInspectionCreate, db: Session = Depends(lambda: SessionLocal())):
+def frontend_create_record(record: FrontendInspectionCreate, db: Session = Depends(get_db), current_user: dict = Depends(get_current_user)):
     if record.deadline:
         deadline_val = datetime.combine(record.deadline, datetime.min.time())
     else:
@@ -116,7 +117,7 @@ def frontend_create_record(record: FrontendInspectionCreate, db: Session = Depen
     }
 
 @frontend_router.get("/inspections")
-def frontend_list_records(skip: int = 0, limit: int = 100, db: Session = Depends(lambda: SessionLocal())):
+def frontend_list_records(skip: int = 0, limit: int = 100, db: Session = Depends(get_db), current_user: dict = Depends(get_current_user)):
     records = db.query(InspectionRecord).offset(skip).limit(limit).all()
     # 转换为前端期望的格式
     result = []
@@ -135,7 +136,7 @@ def frontend_list_records(skip: int = 0, limit: int = 100, db: Session = Depends
     return result
 
 @frontend_router.put("/inspections/{record_id}")
-def frontend_update_record(record_id: int, update: InspectionUpdate, db: Session = Depends(lambda: SessionLocal())):
+def frontend_update_record(record_id: int, update: InspectionUpdate, db: Session = Depends(get_db), current_user: dict = Depends(get_current_user)):
     record = db.query(InspectionRecord).filter(InspectionRecord.id == record_id).first()
     if not record:
         raise HTTPException(status_code=404, detail="记录不存在")
@@ -147,7 +148,7 @@ def frontend_update_record(record_id: int, update: InspectionUpdate, db: Session
     return {"msg": "更新成功"}
 
 @frontend_router.delete("/inspections/{record_id}")
-def frontend_delete_record(record_id: int, db: Session = Depends(lambda: SessionLocal())):
+def frontend_delete_record(record_id: int, db: Session = Depends(get_db), current_user: dict = Depends(get_current_user)):
     record = db.query(InspectionRecord).filter(InspectionRecord.id == record_id).first()
     if not record:
         raise HTTPException(status_code=404, detail="记录不存在")

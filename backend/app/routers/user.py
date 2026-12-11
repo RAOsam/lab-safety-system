@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from pydantic import BaseModel
-from ..database import SessionLocal
+from ..database import get_db
 from ..models import User, UserRole
 from ..auth import get_password_hash, verify_password, create_access_token, get_current_user, get_admin_user
 from datetime import timedelta
@@ -37,7 +37,7 @@ class TokenResponse(BaseModel):
     user: UserResponse
 
 @router.post("/register", response_model=dict)
-def register(user: UserCreate, db: Session = Depends(lambda: SessionLocal())):
+def register(user: UserCreate, db: Session = Depends(get_db)):
     existing = db.query(User).filter(User.username == user.username).first()
     if existing:
         raise HTTPException(status_code=400, detail="用户名已存在")
@@ -57,7 +57,7 @@ def register(user: UserCreate, db: Session = Depends(lambda: SessionLocal())):
     return {"msg": "注册成功", "user": {"id": new_user.id, "username": new_user.username}}
 
 @router.post("/login", response_model=TokenResponse)
-def login(request: LoginRequest, db: Session = Depends(lambda: SessionLocal())):
+def login(request: LoginRequest, db: Session = Depends(get_db)):
     user = db.query(User).filter(User.username == request.username).first()
     if not user or not verify_password(request.password, user.password_hash):
         raise HTTPException(status_code=401, detail="用户名或密码错误")
@@ -90,7 +90,7 @@ def get_current_user_info(current_user: dict = Depends(get_current_user)):
     }
 
 @router.get("/list", response_model=list[UserResponse])
-def get_user_list(current_user: dict = Depends(get_admin_user), db: Session = Depends(lambda: SessionLocal())):
+def get_user_list(current_user: dict = Depends(get_admin_user), db: Session = Depends(get_db)):
     """获取用户列表（管理员权限）"""
     users = db.query(User).all()
     return [{"id": u.id, "username": u.username, "full_name": u.full_name, "lab_name": u.lab_name, "role": u.role} for u in users]
@@ -99,7 +99,7 @@ def get_user_list(current_user: dict = Depends(get_admin_user), db: Session = De
 def change_password(
     request: ChangePasswordRequest,
     current_user: dict = Depends(get_current_user),
-    db: Session = Depends(lambda: SessionLocal())
+    db: Session = Depends(get_db)
 ):
     """修改当前用户密码"""
     user = db.query(User).filter(User.id == current_user["user_id"]).first()
@@ -114,7 +114,7 @@ def change_password(
     return {"msg": "密码修改成功"}
 
 @router.delete("/{user_id}", response_model=dict)
-def delete_user(user_id: int, current_user: dict = Depends(get_admin_user), db: Session = Depends(lambda: SessionLocal())):
+def delete_user(user_id: int, current_user: dict = Depends(get_admin_user), db: Session = Depends(get_db)):
     """删除用户（管理员权限）"""
     user = db.query(User).filter(User.id == user_id).first()
     if not user:
@@ -147,7 +147,7 @@ class FrontendUserUpdate(BaseModel):
     role: Optional[str] = None
 
 @frontend_router.get("/users")
-def frontend_user_list(current_user: dict = Depends(get_admin_user), db: Session = Depends(lambda: SessionLocal())):
+def frontend_user_list(current_user: dict = Depends(get_admin_user), db: Session = Depends(get_db)):
     """获取用户列表（管理员权限）"""
     users = db.query(User).all()
     result = []
@@ -166,7 +166,7 @@ def frontend_user_list(current_user: dict = Depends(get_admin_user), db: Session
     return result
 
 @frontend_router.post("/users")
-def frontend_create_user(user: FrontendUserCreate, current_user: dict = Depends(get_admin_user), db: Session = Depends(lambda: SessionLocal())):
+def frontend_create_user(user: FrontendUserCreate, current_user: dict = Depends(get_admin_user), db: Session = Depends(get_db)):
     """创建用户（管理员权限）"""
     existing = db.query(User).filter(User.username == user.username).first()
     if existing:
@@ -197,7 +197,7 @@ def frontend_create_user(user: FrontendUserCreate, current_user: dict = Depends(
     }
 
 @frontend_router.put("/users/{user_id}")
-def frontend_update_user(user_id: int, update: FrontendUserUpdate, current_user: dict = Depends(get_admin_user), db: Session = Depends(lambda: SessionLocal())):
+def frontend_update_user(user_id: int, update: FrontendUserUpdate, current_user: dict = Depends(get_admin_user), db: Session = Depends(get_db)):
     """更新用户（管理员权限）"""
     user = db.query(User).filter(User.id == user_id).first()
     if not user:
@@ -217,7 +217,7 @@ def frontend_update_user(user_id: int, update: FrontendUserUpdate, current_user:
     return {"msg": "更新成功"}
 
 @frontend_router.delete("/users/{user_id}")
-def frontend_delete_user(user_id: int, current_user: dict = Depends(get_admin_user), db: Session = Depends(lambda: SessionLocal())):
+def frontend_delete_user(user_id: int, current_user: dict = Depends(get_admin_user), db: Session = Depends(get_db)):
     """删除用户（管理员权限）"""
     user = db.query(User).filter(User.id == user_id).first()
     if not user:

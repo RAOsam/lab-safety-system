@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
-from ..database import SessionLocal
+from ..database import SessionLocal, get_db
 from ..models import QARecord
 from ..rag_engine import rag
 from ..llm_client import ApiClient
@@ -192,7 +192,7 @@ def clean_answer(answer: str) -> str:
     return result
 
 @router.post("/ask")
-def ask(question: Question, db: Session = Depends(lambda: SessionLocal())):
+def ask(question: Question, db: Session = Depends(get_db)):
     print(f"收到问答请求: {question.question}")
     
     # 判断是否是打招呼或闲聊
@@ -365,6 +365,11 @@ def _schedule_writeback(record_id, answer: str, risk_hint=None) -> None:
     task.add_done_callback(_STREAM_WRITEBACK_TASKS.discard)
 
 
+# 明确的终止帧。以前收到上游 [DONE] 直接 break，不给前端发结束标记，
+# 前端只能靠"连接被关闭"判断流结束——代理或中间件一缓冲就卡死。
+SSE_TERMINATOR = "data: [DONE]\n\n"
+
+
 async def _stream_and_persist(prompt: str, record_id, risk_hint=None):
     """边转发上游增量，边攒完整答案；流结束（含中途断开）时回写数据库。"""
     client = ApiClient()
@@ -377,9 +382,11 @@ async def _stream_and_persist(prompt: str, record_id, risk_hint=None):
                 first_at = time.perf_counter()
             parts.append(chunk)
             yield format_sse({"content": chunk})
+        yield SSE_TERMINATOR
     except Exception as e:
         print(f"流式响应生成失败: {e}")
         yield format_sse({"content": "抱歉，服务暂时不可用。"})
+        yield SSE_TERMINATOR
     finally:
         _schedule_writeback(record_id, "".join(parts), risk_hint)
         now = time.perf_counter()
@@ -389,7 +396,7 @@ async def _stream_and_persist(prompt: str, record_id, risk_hint=None):
 
 
 @router.post("/ask/stream")
-def ask_stream(question: Question, current_user: dict = Depends(get_current_user), db: Session = Depends(lambda: SessionLocal())):
+def ask_stream(question: Question, current_user: dict = Depends(get_current_user), db: Session = Depends(get_db)):
     """流式问答接口（SSE）。
 
     保持同步 def：建记录这段阻塞 DB 交给 FastAPI 线程池；
