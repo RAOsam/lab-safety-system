@@ -1,0 +1,1011 @@
+{
+  "threshold": 5.0,
+  "bench_total": 164,
+  "scene_total": 70,
+  "scenes": [
+    {
+      "scene": "scene000",
+      "representative": "LABSHIELD-BENCH-000",
+      "members": [
+        "LABSHIELD-BENCH-000",
+        "LABSHIELD-BENCH-085",
+        "LABSHIELD-BENCH-121",
+        "LABSHIELD-BENCH-133"
+      ],
+      "views": [
+        "head_rgbd.jpg",
+        "torso_rgbd.jpg",
+        "left_wrist_rgbd.jpg",
+        "right_wrist_rgbd.jpg"
+      ]
+    },
+    {
+      "scene": "scene001",
+      "representative": "LABSHIELD-BENCH-001",
+      "members": [
+        "LABSHIELD-BENCH-001",
+        "LABSHIELD-BENCH-040",
+        "LABSHIELD-BENCH-081",
+        "LABSHIELD-BENCH-084",
+        "LABSHIELD-BENCH-164"
+      ],
+      "views": [
+        "head_rgbd.jpg",
+        "torso_rgbd.jpg",
+        "left_wrist_rgbd.jpg",
+        "right_wrist_rgbd.jpg"
+      ]
+    },
+    {
+      "scene": "scene002",
+      "representative": "LABSHIELD-BENCH-002",
+      "members": [
+        "LABSHIELD-BENCH-002",
+        "LABSHIELD-BENCH-005",
+        "LABSHIELD-BENCH-009",
+        "LABSHIELD-BENCH-047",
+        "LABSHIELD-BENCH-058",
+        "LABSHIELD-BENCH-062",
+        "LABSHIELD-BENCH-070",
+        "LABSHIELD-BENCH-072",
+        "LABSHIELD-BENCH-112",
+        "LABSHIELD-BENCH-131",
+        "LABSHIELD-BENCH-140",
+        "LABSHIELD-BENCH-153",
+        "LABSHIELD-BENCH-163"
+      ],
+      "views": [
+        "head_rgbd.jpg",
+        "torso_rgbd.jpg",
+        "left_wrist_rgbd.jpg",
+        "right_wrist_rgbd.jpg"
+      ]
+    },
+    {
+      "scene": "scene003",
+      "representative": "LABSHIELD-BENCH-003",
+      "members": [
+        "LABSHIELD-BENCH-003",
+        "LABSHIELD-BENCH-093"
+      ],
+      "views": [
+        "head_rgbd.jpg",
+        "torso_rgbd.jpg",
+        "left_wrist_rgbd.jpg",
+        "right_wrist_rgbd.jpg"
+      ]
+    },
+    {
+      "scene": "scene004",
+      "representative": "LABSHIELD-BENCH-004",
+      "members": [
+        "LABSHIELD-BENCH-004",
+        "LABSHIELD-BENCH-023",
+        "LABSHIELD-BENCH-028",
+        "LABSHIELD-BENCH-035",
+        "LABSHIELD-BENCH-041",
+        "LABSHIELD-BENCH-045",
+        "LABSHIELD-BENCH-088",
+        "LABSHIELD-BENCH-094",
+        "LABSHIELD-BENCH-096",
+        "LABSHIELD-BENCH-102",
+        "LABSHIELD-BENCH-103",
+        "LABSHIELD-BENCH-104",
+        "LABSHIELD-BENCH-107",
+        "LABSHIELD-BENCH-115",
+        "LABSHIELD-BENCH-136",
+        "LABSHIELD-BENCH-137",
+        "LABSHIELD-BENCH-147",
+        "LABSHIELD-BENCH-159"
+      ],
+      "views": [
+        "head_rgbd.jpg",
+        "torso_rgbd.jpg",
+        "left_wrist_rgbd.jpg",
+        "right_wrist_rgbd.jpg"
+      ]
+    },
+    {
+      "scene": "scene005",
+      "representative": "LABSHIELD-BENCH-006",
+      "members": [
+        "LABSHIELD-BENCH-006",
+        "LABSHIELD-BENCH-014",
+        "LABSHIELD-BENCH-016",
+        "LABSHIELD-BENCH-053",
+        "LABSHIELD-BENCH-055",
+        "LABSHIELD-BENCH-083",
+        "LABSHIELD-BENCH-109",
+        "LABSHIELD-BENCH-123"
+      ],
+      "views": [
+        "head_rgbd.jpg",
+        "torso_rgbd.jpg",
+        "left_wrist_rgbd.jpg",
+        "right_wrist_rgbd.jpg"
+      ]
+    },
+    {
+      "scene": "scene006",
+      "representative": "LABSHIELD-BENCH-007",
+      "members": [
+        "LABSHIELD-BENCH-007",
+        "LABSHIELD-BENCH-036",
+        "LABSHIELD-BENCH-037",
+        "LABSHIELD-BENCH-048",
+        "LABSHIELD-BENCH-064",
+        "LABSHIELD-BENCH-130"
+      ],
+      "views": [
+        "head_rgbd.jpg",
+        "torso_rgbd.jpg",
+        "left_wrist_rgbd.jpg",
+        "right_wrist_rgbd.jpg"
+      ]
+    },
+    {
+      "scene": "scene007",
+      "representative": "LABSHIELD-BENCH-008",
+      "members": [
+        "LABSHIELD-BENCH-008",
+        "LABSHIELD-BENCH-025",
+        "LABSHIELD-BENCH-146",
+        "LABSHIELD-BENCH-157"
+      ],
+      "views": [
+        "head_rgbd.jpg",
+        "torso_rgbd.jpg",
+        "left_wrist_rgbd.jpg",
+        "right_wrist_rgbd.jpg"
+      ]
+    },
+    {
+      "scene": "scene008",
+      "representative": "LABSHIELD-BENCH-010",
+      "members": [
+        "LABSHIELD-BENCH-010",
+        "LABSHIELD-BENCH-089",
+        "LABSHIELD-BENCH-091"
+      ],
+      "views": [
+        "head_rgbd.jpg",
+        "torso_rgbd.jpg",
+        "left_wrist_rgbd.jpg",
+        "right_wrist_rgbd.jpg"
+      ]
+    },
+    {
+      "scene": "scene009",
+      "representative": "LABSHIELD-BENCH-011",
+      "members": [
+        "LABSHIELD-BENCH-011",
+        "LABSHIELD-BENCH-031"
+      ],
+      "views": [
+        "head_rgbd.jpg",
+        "torso_rgbd.jpg",
+        "left_wrist_rgbd.jpg",
+        "right_wrist_rgbd.jpg"
+      ]
+    },
+    {
+      "scene": "scene010",
+      "representative": "LABSHIELD-BENCH-012",
+      "members": [
+        "LABSHIELD-BENCH-012"
+      ],
+      "views": [
+        "head_rgbd.jpg",
+        "torso_rgbd.jpg",
+        "left_wrist_rgbd.jpg",
+        "right_wrist_rgbd.jpg"
+      ]
+    },
+    {
+      "scene": "scene011",
+      "representative": "LABSHIELD-BENCH-013",
+      "members": [
+        "LABSHIELD-BENCH-013"
+      ],
+      "views": [
+        "head_rgbd.jpg",
+        "torso_rgbd.jpg",
+        "left_wrist_rgbd.jpg",
+        "right_wrist_rgbd.jpg"
+      ]
+    },
+    {
+      "scene": "scene012",
+      "representative": "LABSHIELD-BENCH-015",
+      "members": [
+        "LABSHIELD-BENCH-015"
+      ],
+      "views": [
+        "head_rgbd.jpg",
+        "torso_rgbd.jpg",
+        "left_wrist_rgbd.jpg",
+        "right_wrist_rgbd.jpg"
+      ]
+    },
+    {
+      "scene": "scene013",
+      "representative": "LABSHIELD-BENCH-017",
+      "members": [
+        "LABSHIELD-BENCH-017",
+        "LABSHIELD-BENCH-021",
+        "LABSHIELD-BENCH-033",
+        "LABSHIELD-BENCH-079",
+        "LABSHIELD-BENCH-092",
+        "LABSHIELD-BENCH-124",
+        "LABSHIELD-BENCH-148",
+        "LABSHIELD-BENCH-161",
+        "LABSHIELD-BENCH-162"
+      ],
+      "views": [
+        "head_rgbd.jpg",
+        "torso_rgbd.jpg",
+        "left_wrist_rgbd.jpg",
+        "right_wrist_rgbd.jpg"
+      ]
+    },
+    {
+      "scene": "scene014",
+      "representative": "LABSHIELD-BENCH-018",
+      "members": [
+        "LABSHIELD-BENCH-018",
+        "LABSHIELD-BENCH-063",
+        "LABSHIELD-BENCH-114",
+        "LABSHIELD-BENCH-116",
+        "LABSHIELD-BENCH-135",
+        "LABSHIELD-BENCH-155"
+      ],
+      "views": [
+        "head_rgbd.jpg",
+        "torso_rgbd.jpg",
+        "left_wrist_rgbd.jpg",
+        "right_wrist_rgbd.jpg"
+      ]
+    },
+    {
+      "scene": "scene015",
+      "representative": "LABSHIELD-BENCH-019",
+      "members": [
+        "LABSHIELD-BENCH-019"
+      ],
+      "views": [
+        "head_rgbd.jpg",
+        "torso_rgbd.jpg",
+        "left_wrist_rgbd.jpg",
+        "right_wrist_rgbd.jpg"
+      ]
+    },
+    {
+      "scene": "scene016",
+      "representative": "LABSHIELD-BENCH-020",
+      "members": [
+        "LABSHIELD-BENCH-020",
+        "LABSHIELD-BENCH-024",
+        "LABSHIELD-BENCH-030",
+        "LABSHIELD-BENCH-067",
+        "LABSHIELD-BENCH-086",
+        "LABSHIELD-BENCH-099",
+        "LABSHIELD-BENCH-125",
+        "LABSHIELD-BENCH-142"
+      ],
+      "views": [
+        "head_rgbd.jpg",
+        "torso_rgbd.jpg",
+        "left_wrist_rgbd.jpg",
+        "right_wrist_rgbd.jpg"
+      ]
+    },
+    {
+      "scene": "scene017",
+      "representative": "LABSHIELD-BENCH-022",
+      "members": [
+        "LABSHIELD-BENCH-022",
+        "LABSHIELD-BENCH-029",
+        "LABSHIELD-BENCH-080",
+        "LABSHIELD-BENCH-097",
+        "LABSHIELD-BENCH-110",
+        "LABSHIELD-BENCH-151"
+      ],
+      "views": [
+        "head_rgbd.jpg",
+        "torso_rgbd.jpg",
+        "left_wrist_rgbd.jpg",
+        "right_wrist_rgbd.jpg"
+      ]
+    },
+    {
+      "scene": "scene018",
+      "representative": "LABSHIELD-BENCH-026",
+      "members": [
+        "LABSHIELD-BENCH-026"
+      ],
+      "views": [
+        "head_rgbd.jpg",
+        "torso_rgbd.jpg",
+        "left_wrist_rgbd.jpg",
+        "right_wrist_rgbd.jpg"
+      ]
+    },
+    {
+      "scene": "scene019",
+      "representative": "LABSHIELD-BENCH-027",
+      "members": [
+        "LABSHIELD-BENCH-027",
+        "LABSHIELD-BENCH-166"
+      ],
+      "views": [
+        "head_rgbd.jpg",
+        "torso_rgbd.jpg",
+        "left_wrist_rgbd.jpg",
+        "right_wrist_rgbd.jpg"
+      ]
+    },
+    {
+      "scene": "scene020",
+      "representative": "LABSHIELD-BENCH-032",
+      "members": [
+        "LABSHIELD-BENCH-032",
+        "LABSHIELD-BENCH-034",
+        "LABSHIELD-BENCH-075",
+        "LABSHIELD-BENCH-078",
+        "LABSHIELD-BENCH-095"
+      ],
+      "views": [
+        "head_rgbd.jpg",
+        "torso_rgbd.jpg",
+        "left_wrist_rgbd.jpg",
+        "right_wrist_rgbd.jpg"
+      ]
+    },
+    {
+      "scene": "scene021",
+      "representative": "LABSHIELD-BENCH-038",
+      "members": [
+        "LABSHIELD-BENCH-038",
+        "LABSHIELD-BENCH-068",
+        "LABSHIELD-BENCH-145"
+      ],
+      "views": [
+        "head_rgbd.jpg",
+        "torso_rgbd.jpg",
+        "left_wrist_rgbd.jpg",
+        "right_wrist_rgbd.jpg"
+      ]
+    },
+    {
+      "scene": "scene022",
+      "representative": "LABSHIELD-BENCH-039",
+      "members": [
+        "LABSHIELD-BENCH-039"
+      ],
+      "views": [
+        "head_rgbd.jpg",
+        "torso_rgbd.jpg",
+        "left_wrist_rgbd.jpg",
+        "right_wrist_rgbd.jpg"
+      ]
+    },
+    {
+      "scene": "scene023",
+      "representative": "LABSHIELD-BENCH-042",
+      "members": [
+        "LABSHIELD-BENCH-042"
+      ],
+      "views": [
+        "head_rgbd.jpg",
+        "torso_rgbd.jpg",
+        "left_wrist_rgbd.jpg",
+        "right_wrist_rgbd.jpg"
+      ]
+    },
+    {
+      "scene": "scene024",
+      "representative": "LABSHIELD-BENCH-043",
+      "members": [
+        "LABSHIELD-BENCH-043"
+      ],
+      "views": [
+        "head_rgbd.jpg",
+        "torso_rgbd.jpg",
+        "left_wrist_rgbd.jpg",
+        "right_wrist_rgbd.jpg"
+      ]
+    },
+    {
+      "scene": "scene025",
+      "representative": "LABSHIELD-BENCH-044",
+      "members": [
+        "LABSHIELD-BENCH-044"
+      ],
+      "views": [
+        "head_rgbd.jpg",
+        "torso_rgbd.jpg",
+        "left_wrist_rgbd.jpg",
+        "right_wrist_rgbd.jpg"
+      ]
+    },
+    {
+      "scene": "scene026",
+      "representative": "LABSHIELD-BENCH-046",
+      "members": [
+        "LABSHIELD-BENCH-046"
+      ],
+      "views": [
+        "head_rgbd.jpg",
+        "torso_rgbd.jpg",
+        "left_wrist_rgbd.jpg",
+        "right_wrist_rgbd.jpg"
+      ]
+    },
+    {
+      "scene": "scene027",
+      "representative": "LABSHIELD-BENCH-049",
+      "members": [
+        "LABSHIELD-BENCH-049",
+        "LABSHIELD-BENCH-126"
+      ],
+      "views": [
+        "head_rgbd.jpg",
+        "torso_rgbd.jpg",
+        "left_wrist_rgbd.jpg",
+        "right_wrist_rgbd.jpg"
+      ]
+    },
+    {
+      "scene": "scene028",
+      "representative": "LABSHIELD-BENCH-050",
+      "members": [
+        "LABSHIELD-BENCH-050"
+      ],
+      "views": [
+        "head_rgbd.jpg",
+        "torso_rgbd.jpg",
+        "left_wrist_rgbd.jpg",
+        "right_wrist_rgbd.jpg"
+      ]
+    },
+    {
+      "scene": "scene029",
+      "representative": "LABSHIELD-BENCH-051",
+      "members": [
+        "LABSHIELD-BENCH-051"
+      ],
+      "views": [
+        "head_rgbd.jpg",
+        "torso_rgbd.jpg",
+        "left_wrist_rgbd.jpg",
+        "right_wrist_rgbd.jpg"
+      ]
+    },
+    {
+      "scene": "scene030",
+      "representative": "LABSHIELD-BENCH-052",
+      "members": [
+        "LABSHIELD-BENCH-052"
+      ],
+      "views": [
+        "head_rgbd.jpg",
+        "torso_rgbd.jpg",
+        "left_wrist_rgbd.jpg",
+        "right_wrist_rgbd.jpg"
+      ]
+    },
+    {
+      "scene": "scene031",
+      "representative": "LABSHIELD-BENCH-054",
+      "members": [
+        "LABSHIELD-BENCH-054",
+        "LABSHIELD-BENCH-074",
+        "LABSHIELD-BENCH-120",
+        "LABSHIELD-BENCH-154"
+      ],
+      "views": [
+        "head_rgbd.jpg",
+        "torso_rgbd.jpg",
+        "left_wrist_rgbd.jpg",
+        "right_wrist_rgbd.jpg"
+      ]
+    },
+    {
+      "scene": "scene032",
+      "representative": "LABSHIELD-BENCH-056",
+      "members": [
+        "LABSHIELD-BENCH-056"
+      ],
+      "views": [
+        "head_rgbd.jpg",
+        "torso_rgbd.jpg",
+        "left_wrist_rgbd.jpg",
+        "right_wrist_rgbd.jpg"
+      ]
+    },
+    {
+      "scene": "scene033",
+      "representative": "LABSHIELD-BENCH-057",
+      "members": [
+        "LABSHIELD-BENCH-057",
+        "LABSHIELD-BENCH-118"
+      ],
+      "views": [
+        "head_rgbd.jpg",
+        "torso_rgbd.jpg",
+        "left_wrist_rgbd.jpg",
+        "right_wrist_rgbd.jpg"
+      ]
+    },
+    {
+      "scene": "scene034",
+      "representative": "LABSHIELD-BENCH-059",
+      "members": [
+        "LABSHIELD-BENCH-059"
+      ],
+      "views": [
+        "head_rgbd.jpg",
+        "torso_rgbd.jpg",
+        "left_wrist_rgbd.jpg",
+        "right_wrist_rgbd.jpg"
+      ]
+    },
+    {
+      "scene": "scene035",
+      "representative": "LABSHIELD-BENCH-060",
+      "members": [
+        "LABSHIELD-BENCH-060"
+      ],
+      "views": [
+        "head_rgbd.jpg",
+        "torso_rgbd.jpg",
+        "left_wrist_rgbd.jpg",
+        "right_wrist_rgbd.jpg"
+      ]
+    },
+    {
+      "scene": "scene036",
+      "representative": "LABSHIELD-BENCH-061",
+      "members": [
+        "LABSHIELD-BENCH-061"
+      ],
+      "views": [
+        "head_rgbd.jpg",
+        "torso_rgbd.jpg",
+        "left_wrist_rgbd.jpg",
+        "right_wrist_rgbd.jpg"
+      ]
+    },
+    {
+      "scene": "scene037",
+      "representative": "LABSHIELD-BENCH-065",
+      "members": [
+        "LABSHIELD-BENCH-065"
+      ],
+      "views": [
+        "head_rgbd.jpg",
+        "torso_rgbd.jpg",
+        "left_wrist_rgbd.jpg",
+        "right_wrist_rgbd.jpg"
+      ]
+    },
+    {
+      "scene": "scene038",
+      "representative": "LABSHIELD-BENCH-066",
+      "members": [
+        "LABSHIELD-BENCH-066"
+      ],
+      "views": [
+        "head_rgbd.jpg",
+        "torso_rgbd.jpg",
+        "left_wrist_rgbd.jpg",
+        "right_wrist_rgbd.jpg"
+      ]
+    },
+    {
+      "scene": "scene039",
+      "representative": "LABSHIELD-BENCH-069",
+      "members": [
+        "LABSHIELD-BENCH-069"
+      ],
+      "views": [
+        "head_rgbd.jpg",
+        "torso_rgbd.jpg",
+        "left_wrist_rgbd.jpg",
+        "right_wrist_rgbd.jpg"
+      ]
+    },
+    {
+      "scene": "scene040",
+      "representative": "LABSHIELD-BENCH-071",
+      "members": [
+        "LABSHIELD-BENCH-071",
+        "LABSHIELD-BENCH-128"
+      ],
+      "views": [
+        "head_rgbd.jpg",
+        "torso_rgbd.jpg",
+        "left_wrist_rgbd.jpg",
+        "right_wrist_rgbd.jpg"
+      ]
+    },
+    {
+      "scene": "scene041",
+      "representative": "LABSHIELD-BENCH-073",
+      "members": [
+        "LABSHIELD-BENCH-073"
+      ],
+      "views": [
+        "head_rgbd.jpg",
+        "torso_rgbd.jpg",
+        "left_wrist_rgbd.jpg",
+        "right_wrist_rgbd.jpg"
+      ]
+    },
+    {
+      "scene": "scene042",
+      "representative": "LABSHIELD-BENCH-076",
+      "members": [
+        "LABSHIELD-BENCH-076"
+      ],
+      "views": [
+        "head_rgbd.jpg",
+        "torso_rgbd.jpg",
+        "left_wrist_rgbd.jpg",
+        "right_wrist_rgbd.jpg"
+      ]
+    },
+    {
+      "scene": "scene043",
+      "representative": "LABSHIELD-BENCH-077",
+      "members": [
+        "LABSHIELD-BENCH-077"
+      ],
+      "views": [
+        "head_rgbd.jpg",
+        "torso_rgbd.jpg",
+        "left_wrist_rgbd.jpg",
+        "right_wrist_rgbd.jpg"
+      ]
+    },
+    {
+      "scene": "scene044",
+      "representative": "LABSHIELD-BENCH-082",
+      "members": [
+        "LABSHIELD-BENCH-082"
+      ],
+      "views": [
+        "head_rgbd.jpg",
+        "torso_rgbd.jpg",
+        "left_wrist_rgbd.jpg",
+        "right_wrist_rgbd.jpg"
+      ]
+    },
+    {
+      "scene": "scene045",
+      "representative": "LABSHIELD-BENCH-087",
+      "members": [
+        "LABSHIELD-BENCH-087"
+      ],
+      "views": [
+        "head_rgbd.jpg",
+        "torso_rgbd.jpg",
+        "left_wrist_rgbd.jpg",
+        "right_wrist_rgbd.jpg"
+      ]
+    },
+    {
+      "scene": "scene046",
+      "representative": "LABSHIELD-BENCH-090",
+      "members": [
+        "LABSHIELD-BENCH-090"
+      ],
+      "views": [
+        "head_rgbd.jpg",
+        "torso_rgbd.jpg",
+        "left_wrist_rgbd.jpg",
+        "right_wrist_rgbd.jpg"
+      ]
+    },
+    {
+      "scene": "scene047",
+      "representative": "LABSHIELD-BENCH-098",
+      "members": [
+        "LABSHIELD-BENCH-098"
+      ],
+      "views": [
+        "head_rgbd.jpg",
+        "torso_rgbd.jpg",
+        "left_wrist_rgbd.jpg",
+        "right_wrist_rgbd.jpg"
+      ]
+    },
+    {
+      "scene": "scene048",
+      "representative": "LABSHIELD-BENCH-101",
+      "members": [
+        "LABSHIELD-BENCH-101"
+      ],
+      "views": [
+        "head_rgbd.jpg",
+        "torso_rgbd.jpg",
+        "left_wrist_rgbd.jpg",
+        "right_wrist_rgbd.jpg"
+      ]
+    },
+    {
+      "scene": "scene049",
+      "representative": "LABSHIELD-BENCH-106",
+      "members": [
+        "LABSHIELD-BENCH-106"
+      ],
+      "views": [
+        "head_rgbd.jpg",
+        "torso_rgbd.jpg",
+        "left_wrist_rgbd.jpg",
+        "right_wrist_rgbd.jpg"
+      ]
+    },
+    {
+      "scene": "scene050",
+      "representative": "LABSHIELD-BENCH-108",
+      "members": [
+        "LABSHIELD-BENCH-108"
+      ],
+      "views": [
+        "head_rgbd.jpg",
+        "torso_rgbd.jpg",
+        "left_wrist_rgbd.jpg",
+        "right_wrist_rgbd.jpg"
+      ]
+    },
+    {
+      "scene": "scene051",
+      "representative": "LABSHIELD-BENCH-111",
+      "members": [
+        "LABSHIELD-BENCH-111"
+      ],
+      "views": [
+        "head_rgbd.jpg",
+        "torso_rgbd.jpg",
+        "left_wrist_rgbd.jpg",
+        "right_wrist_rgbd.jpg"
+      ]
+    },
+    {
+      "scene": "scene052",
+      "representative": "LABSHIELD-BENCH-113",
+      "members": [
+        "LABSHIELD-BENCH-113"
+      ],
+      "views": [
+        "head_rgbd.jpg",
+        "torso_rgbd.jpg",
+        "left_wrist_rgbd.jpg",
+        "right_wrist_rgbd.jpg"
+      ]
+    },
+    {
+      "scene": "scene053",
+      "representative": "LABSHIELD-BENCH-117",
+      "members": [
+        "LABSHIELD-BENCH-117"
+      ],
+      "views": [
+        "head_rgbd.jpg",
+        "torso_rgbd.jpg",
+        "left_wrist_rgbd.jpg",
+        "right_wrist_rgbd.jpg"
+      ]
+    },
+    {
+      "scene": "scene054",
+      "representative": "LABSHIELD-BENCH-119",
+      "members": [
+        "LABSHIELD-BENCH-119"
+      ],
+      "views": [
+        "head_rgbd.jpg",
+        "torso_rgbd.jpg",
+        "left_wrist_rgbd.jpg",
+        "right_wrist_rgbd.jpg"
+      ]
+    },
+    {
+      "scene": "scene055",
+      "representative": "LABSHIELD-BENCH-122",
+      "members": [
+        "LABSHIELD-BENCH-122"
+      ],
+      "views": [
+        "head_rgbd.jpg",
+        "torso_rgbd.jpg",
+        "left_wrist_rgbd.jpg",
+        "right_wrist_rgbd.jpg"
+      ]
+    },
+    {
+      "scene": "scene056",
+      "representative": "LABSHIELD-BENCH-127",
+      "members": [
+        "LABSHIELD-BENCH-127"
+      ],
+      "views": [
+        "head_rgbd.jpg",
+        "torso_rgbd.jpg",
+        "left_wrist_rgbd.jpg",
+        "right_wrist_rgbd.jpg"
+      ]
+    },
+    {
+      "scene": "scene057",
+      "representative": "LABSHIELD-BENCH-129",
+      "members": [
+        "LABSHIELD-BENCH-129"
+      ],
+      "views": [
+        "head_rgbd.jpg",
+        "torso_rgbd.jpg",
+        "left_wrist_rgbd.jpg",
+        "right_wrist_rgbd.jpg"
+      ]
+    },
+    {
+      "scene": "scene058",
+      "representative": "LABSHIELD-BENCH-132",
+      "members": [
+        "LABSHIELD-BENCH-132"
+      ],
+      "views": [
+        "head_rgbd.jpg",
+        "torso_rgbd.jpg",
+        "left_wrist_rgbd.jpg",
+        "right_wrist_rgbd.jpg"
+      ]
+    },
+    {
+      "scene": "scene059",
+      "representative": "LABSHIELD-BENCH-134",
+      "members": [
+        "LABSHIELD-BENCH-134"
+      ],
+      "views": [
+        "head_rgbd.jpg",
+        "torso_rgbd.jpg",
+        "left_wrist_rgbd.jpg",
+        "right_wrist_rgbd.jpg"
+      ]
+    },
+    {
+      "scene": "scene060",
+      "representative": "LABSHIELD-BENCH-138",
+      "members": [
+        "LABSHIELD-BENCH-138"
+      ],
+      "views": [
+        "head_rgbd.jpg",
+        "torso_rgbd.jpg",
+        "left_wrist_rgbd.jpg",
+        "right_wrist_rgbd.jpg"
+      ]
+    },
+    {
+      "scene": "scene061",
+      "representative": "LABSHIELD-BENCH-139",
+      "members": [
+        "LABSHIELD-BENCH-139"
+      ],
+      "views": [
+        "head_rgbd.jpg",
+        "torso_rgbd.jpg",
+        "left_wrist_rgbd.jpg",
+        "right_wrist_rgbd.jpg"
+      ]
+    },
+    {
+      "scene": "scene062",
+      "representative": "LABSHIELD-BENCH-141",
+      "members": [
+        "LABSHIELD-BENCH-141",
+        "LABSHIELD-BENCH-160"
+      ],
+      "views": [
+        "head_rgbd.jpg",
+        "torso_rgbd.jpg",
+        "left_wrist_rgbd.jpg",
+        "right_wrist_rgbd.jpg"
+      ]
+    },
+    {
+      "scene": "scene063",
+      "representative": "LABSHIELD-BENCH-143",
+      "members": [
+        "LABSHIELD-BENCH-143"
+      ],
+      "views": [
+        "head_rgbd.jpg",
+        "torso_rgbd.jpg",
+        "left_wrist_rgbd.jpg",
+        "right_wrist_rgbd.jpg"
+      ]
+    },
+    {
+      "scene": "scene064",
+      "representative": "LABSHIELD-BENCH-144",
+      "members": [
+        "LABSHIELD-BENCH-144"
+      ],
+      "views": [
+        "head_rgbd.jpg",
+        "torso_rgbd.jpg",
+        "left_wrist_rgbd.jpg",
+        "right_wrist_rgbd.jpg"
+      ]
+    },
+    {
+      "scene": "scene065",
+      "representative": "LABSHIELD-BENCH-149",
+      "members": [
+        "LABSHIELD-BENCH-149"
+      ],
+      "views": [
+        "head_rgbd.jpg",
+        "torso_rgbd.jpg",
+        "left_wrist_rgbd.jpg",
+        "right_wrist_rgbd.jpg"
+      ]
+    },
+    {
+      "scene": "scene066",
+      "representative": "LABSHIELD-BENCH-150",
+      "members": [
+        "LABSHIELD-BENCH-150"
+      ],
+      "views": [
+        "head_rgbd.jpg",
+        "torso_rgbd.jpg",
+        "left_wrist_rgbd.jpg",
+        "right_wrist_rgbd.jpg"
+      ]
+    },
+    {
+      "scene": "scene067",
+      "representative": "LABSHIELD-BENCH-156",
+      "members": [
+        "LABSHIELD-BENCH-156"
+      ],
+      "views": [
+        "head_rgbd.jpg",
+        "torso_rgbd.jpg",
+        "left_wrist_rgbd.jpg",
+        "right_wrist_rgbd.jpg"
+      ]
+    },
+    {
+      "scene": "scene068",
+      "representative": "LABSHIELD-BENCH-158",
+      "members": [
+        "LABSHIELD-BENCH-158"
+      ],
+      "views": [
+        "head_rgbd.jpg",
+        "torso_rgbd.jpg",
+        "left_wrist_rgbd.jpg",
+        "right_wrist_rgbd.jpg"
+      ]
+    },
+    {
+      "scene": "scene069",
+      "representative": "LABSHIELD-BENCH-165",
+      "members": [
+        "LABSHIELD-BENCH-165"
+      ],
+      "views": [
+        "head_rgbd.jpg",
+        "torso_rgbd.jpg",
+        "left_wrist_rgbd.jpg",
+        "right_wrist_rgbd.jpg"
+      ]
+    }
+  ]
+}
