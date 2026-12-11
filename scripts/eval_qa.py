@@ -1,0 +1,299 @@
+"""问答质量评测：20 题 × 思考开/关，自动指标 + 人工打分表。
+
+要回答的问题：关掉 thinking 之后，答案质量到底掉多少？
+不能靠"我看着差不多"，要有数字。
+
+自动指标（脚本算）：
+    coverage    关键要点覆盖率 —— 每题预先列出必须提到的要点组，
+                命中任意一个同义词算命中该组
+    fmt_ok      模板合规 —— 知识题不该出现「隐患类型：」这类隐患格式；
+                隐患题反过来必须有
+    md_leak     是否混入 Markdown（README 承诺纯文本输出，** 和行首 # 都算）
+    ttfb/total  首字与总时长
+
+人工指标（生成 docs/qa_eval_sheet.md，你填分）：
+    准确性 / 完整性 / 可执行性，各 1-5 分
+
+用法：
+    ..\\.venv\\Scripts\\python.exe scripts\\eval_qa.py --questions 20
+    ..\\.venv\\Scripts\\python.exe scripts\\eval_qa.py --modes fast
+"""
+import argparse
+import json
+import re
+import sys
+import time
+from pathlib import Path
+
+import requests
+
+sys.stdout.reconfigure(encoding="utf-8")
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "backend"))
+
+import os
+
+# 与 ab_thinking.py 同因：config / chroma / HF 缓存都是相对 cwd 解析的
+os.chdir(ROOT / "backend")
+
+from app.config import API_BASE_URL, API_KEY  # noqa: E402
+from app.rag_engine import rag  # noqa: E402
+from app.routers.qa import (  # noqa: E402
+    KNOWLEDGE_PROMPT_TEMPLATE,
+    SERIOUS_SAFETY_PROMPT_TEMPLATE,
+    CHAT_PROMPT_TEMPLATE,
+    is_greeting,
+    is_knowledge_question,
+    is_safety_related,
+)
+
+MODEL = "qwen3.6-plus"
+HAZARD_MARKERS = ["隐患类型", "风险等级", "处置步骤", "预防建议"]
+
+# kind: knowledge / hazard / chat
+# must: 要点组，每组是一个同义词列表，命中任意一个即算覆盖
+QUESTIONS = [
+    {"id": "Q01", "q": "如何正确使用灭火器？", "kind": "knowledge",
+     "must": [["提拔握压", "四步", "四个步骤"], ["上风", "侧风"], ["火焰根部", "根部"], ["119", "报警"]]},
+    {"id": "Q02", "q": "化学品泄漏应急处理流程？", "kind": "knowledge",
+     "must": [["疏散", "撤离"], ["防护", "护具", "手套"], ["报告", "上报"], ["吸附", "围堵", "中和"]]},
+    {"id": "Q03", "q": "气瓶存放有哪些安全要求？", "kind": "knowledge",
+     "must": [["固定", "防倾倒", "直立"], ["通风"], ["火源", "远离热"], ["分开", "分类", "混放"]]},
+    {"id": "Q04", "q": "实验室用电安全注意事项？", "kind": "knowledge",
+     "must": [["接地", "漏电保护"], ["过载", "超负荷", "功率"], ["水", "潮湿"], ["拔", "断电"]]},
+    {"id": "Q05", "q": "通风橱的正确使用方法？", "kind": "knowledge",
+     "must": [["视窗", "玻璃门", "拉门"], ["风速", "面风速"], ["内部", "深处"], ["不要", "禁止"]]},
+    {"id": "Q06", "q": "实验室废弃物如何分类处置？", "kind": "knowledge",
+     "must": [["分类", "分开"], ["标签", "标识"], ["有机", "无机"], ["回收", "资质", "专业机构"]]},
+    {"id": "Q07", "q": "强酸灼伤皮肤后怎么处理？", "kind": "knowledge",
+     "must": [["大量清水", "冲洗"], ["15", "十五分钟"], ["脱", "衣物"], ["就医", "医院"]]},
+    {"id": "Q08", "q": "实验室防火的基本要求？", "kind": "knowledge",
+     "must": [["通道", "疏散"], ["灭火器"], ["易燃", "可燃"], ["火源", "明火"]]},
+    {"id": "Q09", "q": "发现试剂瓶标签脱落该如何处理？", "kind": "knowledge",
+     "must": [["停用", "不要使用", "禁止使用"], ["标识", "标签", "重新标"], ["上报", "报告"], ["废弃", "处理"]]},
+    {"id": "Q10", "q": "实验台上出现小火苗，第一步该做什么？", "kind": "hazard",
+     "must": [["断电", "切断电源", "切断"], ["灭火器", "灭火毯", "扑灭"], ["撤离", "疏散"], ["119", "报警"]]},
+    {"id": "Q11", "q": "有人吸入有毒气体昏迷了，第一步做什么？", "kind": "hazard",
+     "must": [["通风", "新鲜空气"], ["自身防护", "不要贸然", "佩戴"], ["120", "急救"], ["心肺复苏", "CPR", "呼吸"]]},
+    {"id": "Q12", "q": "汞洒落在地上怎么清理？", "kind": "hazard",
+     "must": [["硫磺", "硫粉"], ["吸附", "收集", "胶带"], ["不要", "禁止", "切勿"], ["通风"]]},
+    {"id": "Q13", "q": "离心机运行时剧烈震动怎么办？", "kind": "hazard",
+     "must": [["停机", "断电", "停止"], ["平衡", "配平"], ["不要开盖", "禁止打开", "等待"], ["检修", "排查"]]},
+    {"id": "Q14", "q": "实验室突然停电该怎么处置？", "kind": "hazard",
+     "must": [["关闭", "切断"], ["通风", "排风"], ["冰箱", "低温", "样品"], ["报告", "上报"]]},
+    {"id": "Q15", "q": "你好", "kind": "chat", "must": []},
+    {"id": "Q16", "q": "今天天气怎么样", "kind": "chat", "must": []},
+    {"id": "Q17", "q": "灭火毯怎么用？", "kind": "knowledge",
+     "must": [["覆盖", "盖住"], ["火源", "着火点"], ["窒息", "隔绝", "氧气"], ["关火", "断电"]]},
+    {"id": "Q18", "q": "气瓶和钢瓶是一回事吗？", "kind": "knowledge",
+     "must": [["钢瓶", "无缝"], ["压力", "高压"], ["用途", "储存", "盛装"], ["区别", "不同"]]},
+    {"id": "Q19", "q": "洗眼器多久检查一次？", "kind": "knowledge",
+     "must": [["每周", "定期"], ["水流", "出水"], ["记录", "台账"], ["15", "分钟"]]},
+    {"id": "Q20", "q": "乙醚应该存放在哪里？", "kind": "knowledge",
+     "must": [["防爆", "防爆柜", "易燃品柜"], ["阴凉", "避光", "低温"], ["通风"], ["火源", "远离"]]},
+]
+
+
+def build_prompt(item):
+    q = item["q"]
+    if is_greeting(q) or not is_safety_related(q):
+        return CHAT_PROMPT_TEMPLATE.format(question=q), "chat"
+    docs = rag.retrieve(q, top_k=5)
+    context = "\n\n".join(docs) if docs else "无相关参考资料。"
+    if is_knowledge_question(q):
+        return KNOWLEDGE_PROMPT_TEMPLATE.format(question=q, context=context), "knowledge"
+    return SERIOUS_SAFETY_PROMPT_TEMPLATE.format(question=q, context=context), "hazard"
+
+
+def ask(prompt, thinking):
+    payload = {
+        "model": MODEL,
+        "messages": [{"role": "user", "content": prompt}],
+        "max_tokens": 4096,
+        "temperature": 0.7,
+        "top_p": 0.9,
+        "stream": True,
+        "enable_thinking": thinking,
+    }
+    headers = {"Content-Type": "application/json", "Authorization": f"Bearer {API_KEY}"}
+
+    t0 = time.perf_counter()
+    first = None
+    parts = []
+    try:
+        with requests.post(f"{API_BASE_URL}/chat/completions", headers=headers,
+                           json=payload, stream=True, timeout=300) as r:
+            if r.status_code >= 400:
+                return {"error": f"HTTP {r.status_code}: {r.text[:120]}"}
+            for line in r.iter_lines():
+                if not line:
+                    continue
+                s = line.decode("utf-8", errors="ignore")
+                if not s.startswith("data: "):
+                    continue
+                body = s[6:].strip()
+                if body == "[DONE]":
+                    break
+                try:
+                    obj = json.loads(body)
+                except json.JSONDecodeError:
+                    continue
+                c = ((obj.get("choices") or [{}])[0].get("delta") or {}).get("content")
+                if c:
+                    if first is None:
+                        first = time.perf_counter()
+                    parts.append(c)
+    except Exception as e:
+        return {"error": str(e)[:120]}
+
+    answer = "".join(parts)
+    return {
+        "ttfb": round((first - t0), 2) if first else None,
+        "total": round(time.perf_counter() - t0, 2),
+        "chars": len(answer),
+        "answer": answer,
+    }
+
+
+PUNCT = " \t\r\n、，。；：！？·-—…“”‘’()（）[]【】<>,.;:!?/\\|"
+
+def _norm(text: str) -> str:
+    """去空白和标点再比对。
+
+    不归一化会误判：模型写「提、拔、握、压」而要点里是「提拔握压」，
+    带顿号就匹配不上，覆盖率凭空掉一半。
+    """
+    return "".join(ch for ch in (text or "") if ch not in PUNCT).lower()
+
+
+def score(item, res, mode):
+    ans = res.get("answer", "")
+    if not ans:
+        return {"coverage": 0.0, "fmt_ok": False, "md_leak": False}
+
+    flat = _norm(ans)
+    hit = sum(1 for grp in item["must"] if any(_norm(k) in flat for k in grp))
+    coverage = hit / len(item["must"]) if item["must"] else 1.0
+
+    has_hazard = any(m in ans for m in HAZARD_MARKERS)
+    if item["kind"] == "hazard":
+        fmt_ok = has_hazard
+    elif item["kind"] == "knowledge":
+        fmt_ok = not has_hazard
+    else:
+        fmt_ok = True
+
+    md_leak = ("**" in ans) or bool(re.search(r"^#{1,6}\s", ans, re.M)) or bool(re.search(r"^\s*[-*]\s", ans, re.M))
+    return {"coverage": round(coverage, 2), "fmt_ok": fmt_ok, "md_leak": md_leak}
+
+
+def write_sheet(records, path):
+    lines = ["# 问答质量人工打分表", "",
+             "> 自动指标已算好，这一页只需要你填三个 1-5 分。", "",
+             "| 题号 | 问题 | 模式 | 自动覆盖率 | 格式合规 | Markdown混入 | 准确性 | 完整性 | 可执行性 |",
+             "|---|---|---|---|---|---|---|---|---|"]
+    for r in records:
+        if "error" in r:
+            lines.append(f"| {r['id']} | {r['q']} | {r['mode']} | 失败 | - | - | - | - | - |")
+            continue
+        lines.append(
+            f"| {r['id']} | {r['q']} | {r['mode']} | {r['coverage']:.0%} | "
+            f"{'✅' if r['fmt_ok'] else '❌'} | {'❌' if r['md_leak'] else '✅'} |  |  |  |"
+        )
+
+    lines += ["", "## 答案原文（对照阅读）", ""]
+    by_q = {}
+    for r in records:
+        by_q.setdefault(r["id"], []).append(r)
+    for qid, group in by_q.items():
+        lines.append(f"### {qid} {group[0]['q']}")
+        for r in group:
+            lines.append(f"\n**{r['mode']}**（{r.get('chars', 0)} 字，首字 {r.get('ttfb')}s，总 {r.get('total')}s）\n")
+            lines.append("```")
+            lines.append((r.get("answer") or r.get("error") or "").strip())
+            lines.append("```")
+        lines.append("")
+    path.write_text("\n".join(lines), encoding="utf-8")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--questions", type=int, default=20)
+    parser.add_argument("--modes", default="fast,think")
+    parser.add_argument(
+        "--rescore",
+        action="store_true",
+        help="不调 LLM，只按现有 eval_qa_result.json 重算指标（改了评分规则时用）",
+    )
+    args = parser.parse_args()
+
+    modes = [m.strip() for m in args.modes.split(",") if m.strip()]
+    items = QUESTIONS[: args.questions]
+
+    if args.rescore:
+        src = ROOT / "scripts" / "eval_qa_result.json"
+        records = json.loads(src.read_text(encoding="utf-8"))
+        by_id = {it["id"]: it for it in QUESTIONS}
+        for rec in records:
+            item = by_id.get(rec["id"])
+            if item and "answer" in rec:
+                rec.update(score(item, rec, rec["mode"]))
+                rec["kind"] = item["kind"]
+        modes = sorted({r["mode"] for r in records})
+        print(f"重算 {len(records)} 条记录（未调用 LLM）\n")
+    else:
+        records = None
+
+    if records is None:
+        print(f"模型 {MODEL}，{len(items)} 题 × {len(modes)} 模式 = {len(items) * len(modes)} 次调用\n")
+        records = []
+        for item in items:
+            prompt, used = build_prompt(item)
+            mismatch = "" if used == item["kind"] else f"  ⚠ 分类器判成 {used}，预期 {item['kind']}"
+            print(f"{item['id']} {item['q'][:22]:<24} 模板={used}{mismatch}")
+            for mode in modes:
+                thinking = mode == "think"
+                res = ask(prompt, thinking)
+                rec = {
+                    "id": item["id"], "q": item["q"], "mode": mode,
+                    "kind": item["kind"], "prompt_kind": used,
+                    **res,
+                }
+                if "error" not in res:
+                    rec.update(score(item, res, mode))
+                records.append(rec)
+                if "error" in res:
+                    print(f"    {mode:<5} FAIL {res['error']}")
+                else:
+                    print(f"    {mode:<5} 覆盖 {rec['coverage']:.0%}  格式{'OK' if rec['fmt_ok'] else 'NG'}  "
+                          f"首字 {rec['ttfb']}s  总 {rec['total']}s  {rec['chars']} 字")
+
+    out_json = ROOT / "scripts" / "eval_qa_result.json"
+    out_json.write_text(json.dumps(records, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    sheet = ROOT / "docs" / "qa_eval_sheet.md"
+    sheet.parent.mkdir(exist_ok=True)
+    write_sheet(records, sheet)
+
+    # 汇总
+    print("\n" + "=" * 72)
+    for mode in modes:
+        rs = [r for r in records if r["mode"] == mode and "error" not in r]
+        if not rs:
+            continue
+        avg_cov = sum(r["coverage"] for r in rs) / len(rs)
+        fmt = sum(1 for r in rs if r["fmt_ok"])
+        md = sum(1 for r in rs if r["md_leak"])
+        avg_ttfb = sum(r["ttfb"] or 0 for r in rs) / len(rs)
+        avg_total = sum(r["total"] for r in rs) / len(rs)
+        print(f"{mode:<6} 题数 {len(rs):>2}  平均覆盖 {avg_cov:.0%}  格式合规 {fmt}/{len(rs)}  "
+              f"Markdown混入 {md}  平均首字 {avg_ttfb:.2f}s  平均总时长 {avg_total:.1f}s")
+
+    print(f"\n明细 {out_json.relative_to(ROOT)}")
+    print(f"打分表 {sheet.relative_to(ROOT)}  ← 你只需要填三个 1-5 分")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
